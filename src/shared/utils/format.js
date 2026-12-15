@@ -1,0 +1,94 @@
+import { format, isValid, parseISO } from 'date-fns';
+
+const toDate = (value) => {
+  if (!value) return null;
+  const d = value instanceof Date ? value : parseISO(String(value));
+  return isValid(d) ? d : null;
+};
+
+export const formatDate = (value, pattern = 'dd MMM yyyy') => {
+  const d = toDate(value);
+  return d ? format(d, pattern) : '—';
+};
+
+export const formatTime = (value) => formatDate(value, 'hh:mm a');
+
+export const formatDateTime = (value) => formatDate(value, 'dd MMM yyyy, hh:mm a');
+
+/** yyyy-MM-dd in the browser's local timezone */
+export const todayISO = () => format(new Date(), 'yyyy-MM-dd');
+
+export const currentMonthISO = () => format(new Date(), 'yyyy-MM');
+
+/** Value for <input type="datetime-local"> */
+export const toDateTimeLocal = (date = new Date()) => format(date, "yyyy-MM-dd'T'HH:mm");
+
+/** datetime-local string → ISO-8601 with the local UTC offset, e.g. 2026-12-12T08:00:00+04:00 */
+export const toOffsetISO = (localValue) => {
+  const d = toDate(localValue);
+  return d ? format(d, "yyyy-MM-dd'T'HH:mm:ssXXX") : null;
+};
+
+export const formatDuration = (seconds) => {
+  if (seconds == null || Number.isNaN(Number(seconds))) return '—';
+  const total = Math.max(0, Math.round(Number(seconds)));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+};
+
+/**
+ * Backend may send hours as a number (8.0) or a preformatted string ("3h 42m").
+ * Strings pass through; numbers become "8.0 h"; otherwise fall back to seconds.
+ */
+export const formatHours = (hours, fallbackSeconds) => {
+  if (typeof hours === 'string' && hours.trim() && Number.isNaN(Number(hours))) return hours;
+  if (hours != null && hours !== '' && !Number.isNaN(Number(hours))) return `${Number(hours).toFixed(1)} h`;
+  return fallbackSeconds != null ? formatDuration(fallbackSeconds) : '—';
+};
+
+/** Seconds → "3h 42m" or "9m 21s" for short spans */
+export const formatDurationShort = (seconds) => {
+  if (seconds == null || Number.isNaN(Number(seconds))) return '—';
+  const s = Math.max(0, Math.round(Number(seconds)));
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return formatDuration(s);
+};
+
+export const parseDate = toDate;
+
+export const formatNumber = (n) =>
+  n == null || Number.isNaN(Number(n)) ? '—' : new Intl.NumberFormat('en-US').format(Number(n));
+
+/** camelCase / SNAKE_CASE → "Sentence case" */
+export const humanize = (key = '') => {
+  const spaced = String(key)
+    .replace(/_/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+};
+
+export const initials = (name = '') =>
+  String(name)
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('') || '?';
+
+export const isPrimitive = (v) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
+
+/** Renders any primitive API value for display */
+export const displayValue = (key, value) => {
+  if (value == null || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'number') return formatNumber(value);
+  const str = String(value);
+  if (/(At|Time|Date|On)$/.test(key) && /^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.length > 10 ? formatDateTime(str) : formatDate(str);
+  }
+  if (/^[A-Z][A-Z_]+$/.test(str)) return humanize(str);
+  return str;
+};

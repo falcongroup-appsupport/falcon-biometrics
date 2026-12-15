@@ -1,0 +1,188 @@
+import { Link } from 'react-router';
+import { CalendarClock, ExternalLink, ShieldAlert, XCircle } from 'lucide-react';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { can } from '@/shared/auth/roles';
+import { Drawer } from '@/shared/ui/Modal';
+import { Button } from '@/shared/ui/Button';
+import { EnumBadge } from '@/shared/ui/Badge';
+import { KeyValueGrid } from '@/shared/ui/KeyValueGrid';
+import { PersonCell } from '@/shared/ui/Avatar';
+import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, RECORD_STATUS } from '@/shared/utils/enums';
+import { formatDate, formatDateTime, humanize } from '@/shared/utils/format';
+import {
+  attendanceTimeOf,
+  companyNameOf,
+  departmentNameOf,
+  employeeCode,
+  employeeName,
+  locationOf,
+} from '@/shared/utils/entity';
+import { formatSimilarity } from './attendanceColumns';
+import { AttendanceMap, toMapPoints } from './AttendanceMap';
+
+const Section = ({ title, children }) => (
+  <section>
+    <h3 className="mb-3 font-display text-xs font-semibold tracking-wide text-ink-muted uppercase">{title}</h3>
+    {children}
+  </section>
+);
+
+const mono = (v) => (v ? <span className="font-mono text-xs break-all">{v}</span> : '—');
+
+export function AttendanceDetailDrawer({ record, onClose, onCancelRecord, canCancel, hideDayLink = false }) {
+  const { user } = useAuth();
+  const loc = locationOf(record);
+  const dayHref =
+    !hideDayLink && record?.employeeId && can(user, 'employees')
+      ? `/employees/${record.employeeId}/day?date=${record.attendanceDate ?? formatDate(attendanceTimeOf(record), 'yyyy-MM-dd')}`
+      : null;
+  const hasCoords = loc?.latitude != null && loc?.longitude != null;
+  const mapUrl = hasCoords ? `https://www.google.com/maps?q=${loc.latitude},${loc.longitude}` : null;
+  const cancellable = canCancel && record?.recordStatus !== 'CANCELLED';
+  const isManual = record?.attendanceSource === 'HR_MANUAL' || !!record?.reason || !!record?.reportedWorkLocation;
+  const isBiometric = record?.faceSimilarity != null || !!record?.matchedPose;
+
+  return (
+    <Drawer
+      open={!!record}
+      onClose={onClose}
+      title="Attendance record"
+      description={record ? `#${record.id}` : undefined}
+      footer={
+        cancellable && (
+          <Button variant="danger" icon={XCircle} onClick={() => onCancelRecord(record)}>
+            Cancel record
+          </Button>
+        )
+      }
+    >
+      {record && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-3">
+            <PersonCell name={employeeName(record)} sub={employeeCode(record)} />
+            {dayHref && (
+              <Link
+                to={dayHref}
+                onClick={onClose}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand-600/50 hover:text-brand-600"
+              >
+                <CalendarClock className="size-3.5" aria-hidden="true" />
+                View full day
+              </Link>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <EnumBadge map={ATTENDANCE_TYPE} value={record.attendanceType} />
+            <EnumBadge map={ATTENDANCE_SOURCE} value={record.attendanceSource} dot={false} />
+            <EnumBadge map={RECORD_STATUS} value={record.recordStatus} />
+          </div>
+
+          {loc?.isMocked && (
+            <div className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
+              <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              The device reported a mocked (fake) GPS location for this record.
+            </div>
+          )}
+
+          <Section title="Record">
+            <KeyValueGrid
+              rows={[
+                { label: 'Attendance time', value: formatDateTime(attendanceTimeOf(record)) },
+                { label: 'Attendance date', value: formatDate(record.attendanceDate) },
+                { label: 'Company', value: companyNameOf(record) || '—' },
+                { label: 'Department', value: departmentNameOf(record) || '—' },
+                { label: 'Recorded at', value: formatDateTime(record.createdAt) },
+                { label: 'Last updated', value: formatDateTime(record.updatedAt) },
+                ...(record.deviceName || record.deviceId
+                  ? [
+                      { label: 'Device', value: record.deviceName || '—' },
+                      { label: 'Device ID', value: mono(record.deviceId) },
+                    ]
+                  : []),
+                { label: 'Request ID', value: mono(record.requestId) },
+              ]}
+            />
+          </Section>
+
+          {isBiometric && (
+            <Section title="Face verification">
+              <KeyValueGrid
+                rows={[
+                  { label: 'Similarity', value: formatSimilarity(record.faceSimilarity) },
+                  { label: 'Margin vs next match', value: formatSimilarity(record.faceSimilarityMargin) },
+                  { label: 'Matched pose', value: record.matchedPose ? humanize(record.matchedPose) : '—' },
+                  ...(record.modelVersion ? [{ label: 'Model version', value: mono(record.modelVersion) }] : []),
+                ]}
+              />
+            </Section>
+          )}
+
+          {isManual && (
+            <Section title="Manual entry">
+              <KeyValueGrid
+                rows={[
+                  { label: 'Reason', value: record.reason || '—' },
+                  { label: 'Reported work location', value: record.reportedWorkLocation || '—' },
+                  { label: 'Recorded by', value: record.recordedByName || record.recordedBy || '—' },
+                ]}
+              />
+            </Section>
+          )}
+
+          {record.recordStatus === 'CANCELLED' && (
+            <Section title="Cancellation">
+              <KeyValueGrid
+                rows={[
+                  { label: 'Reason', value: record.cancellationReason || '—' },
+                  { label: 'Cancelled at', value: formatDateTime(record.cancelledAt) },
+                  { label: 'Cancelled by', value: record.cancelledByName || record.cancelledBy || '—' },
+                ]}
+              />
+            </Section>
+          )}
+
+          {loc && (
+            <Section title="Location">
+              {hasCoords && (
+                <AttendanceMap points={toMapPoints([record])} selectedId={null} showPath={false} className="mb-4 h-56" />
+              )}
+              <KeyValueGrid
+                columns={1}
+                rows={[{ label: 'Address', value: loc.address || '—' }]}
+              />
+              <KeyValueGrid
+                className="mt-4"
+                rows={[
+                  {
+                    label: 'Coordinates',
+                    value: hasCoords ? (
+                      <span className="font-mono text-xs">
+                        {Number(loc.latitude).toFixed(6)}, {Number(loc.longitude).toFixed(6)}
+                      </span>
+                    ) : (
+                      '—'
+                    ),
+                  },
+                  { label: 'GPS accuracy', value: loc.accuracy != null ? `± ${Number(loc.accuracy).toFixed(1)} m` : '—' },
+                  { label: 'Location captured', value: formatDateTime(loc.capturedAt) },
+                  ...(loc.isMocked != null ? [{ label: 'Mock location', value: loc.isMocked ? 'Yes' : 'No' }] : []),
+                ]}
+              />
+              {mapUrl && (
+                <a
+                  href={mapUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+                >
+                  Open in Google Maps <ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </Section>
+          )}
+        </div>
+      )}
+    </Drawer>
+  );
+}

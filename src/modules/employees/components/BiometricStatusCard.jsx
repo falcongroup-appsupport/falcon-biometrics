@@ -1,0 +1,102 @@
+import { CheckCircle2, Circle, Fingerprint, RotateCcw } from 'lucide-react';
+import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { ErrorBanner } from '@/shared/ui/Feedback';
+import { Skeleton } from '@/shared/ui/Spinner';
+import { FACE_POSES } from '@/shared/utils/enums';
+import { humanize } from '@/shared/utils/format';
+import { cn } from '@/shared/utils/cn';
+import { useBiometricStatus } from '../hooks/useEmployees';
+
+/** Expected values after the V2 migration (spec section 16.4) */
+export const EXPECTED_BIOMETRICS = {
+  totalTemplates: 3,
+  embeddingDimension: 128,
+  modelVersion: 'qualcomm-mobilefacenet-aligned-v2',
+};
+
+export function BiometricChecks({ status, compact = false }) {
+  const poses = status?.registeredPoses ?? [];
+  const checks = [
+    { label: `Templates (${status?.totalTemplates ?? 0}/${EXPECTED_BIOMETRICS.totalTemplates})`, ok: status?.totalTemplates === EXPECTED_BIOMETRICS.totalTemplates },
+    { label: `Embedding dimension ${status?.embeddingDimension ?? '—'}`, ok: status?.embeddingDimension === EXPECTED_BIOMETRICS.embeddingDimension },
+    { label: 'Aligned V2 model', ok: status?.modelVersion === EXPECTED_BIOMETRICS.modelVersion },
+    { label: 'Biometric completed', ok: !!status?.biometricCompleted },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        {FACE_POSES.map((pose) => {
+          const ok = poses.includes(pose);
+          return (
+            <div
+              key={pose}
+              className={cn(
+                'flex flex-1 flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs font-medium',
+                ok ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400' : 'border-line text-ink-faint',
+              )}
+            >
+              {ok ? <CheckCircle2 className="size-4" aria-hidden="true" /> : <Circle className="size-4" aria-hidden="true" />}
+              {humanize(pose)}
+            </div>
+          );
+        })}
+      </div>
+      {!compact && (
+        <ul className="space-y-1.5">
+          {checks.map((c) => (
+            <li key={c.label} className="flex items-center gap-2 text-sm">
+              {c.ok ? (
+                <CheckCircle2 className="size-4 text-emerald-500" aria-label="Pass" />
+              ) : (
+                <Circle className="size-4 text-amber-500" aria-label="Not met" />
+              )}
+              <span className={c.ok ? 'text-ink' : 'text-ink-muted'}>{c.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {status?.modelVersion && (
+        <p className="font-mono text-[11px] break-all text-ink-faint">{status.modelVersion}</p>
+      )}
+    </div>
+  );
+}
+
+export function BiometricStatusCard({ employeeId, onReset, canReset }) {
+  const { data, isLoading, error, refetch } = useBiometricStatus(employeeId);
+
+  return (
+    <Card>
+      <CardHeader
+        title="Biometric templates"
+        icon={Fingerprint}
+        actions={
+          <>
+            {data && (
+              <Badge tone={data.attendanceEnabled ? 'success' : 'neutral'} dot>
+                {data.attendanceEnabled ? 'Attendance enabled' : 'Attendance disabled'}
+              </Badge>
+            )}
+            {canReset && (
+              <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onReset}>
+                Reset
+              </Button>
+            )}
+          </>
+        }
+      />
+      <CardBody>
+        {error ? (
+          <ErrorBanner error={error} onRetry={refetch} title="No biometric data" />
+        ) : isLoading ? (
+          <Skeleton className="h-40 w-full" />
+        ) : (
+          <BiometricChecks status={data} />
+        )}
+      </CardBody>
+    </Card>
+  );
+}

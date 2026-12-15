@@ -1,0 +1,25 @@
+export const ROLES = { ADMIN: 'ADMIN', HR: 'HR', EMPLOYEE: 'EMPLOYEE' };
+
+const { ADMIN, HR, EMPLOYEE } = ROLES;
+
+/**
+ * Single source of truth for role access in the UI.
+ * The backend still enforces permissions — adjust here if its rules differ.
+ */
+export const ACCESS = {
+  dashboard: [ADMIN, HR],
+  attendance: [ADMIN, HR],
+  manualAttendance: [ADMIN, HR],
+  cancelAttendance: [ADMIN, HR],
+  employees: [ADMIN, HR],
+  approvals: [ADMIN, HR],
+  resetBiometrics: [ADMIN, HR],
+  organization: [ADMIN, HR],
+  organizationWrite: [ADMIN, HR],
+  users: [ADMIN],
+  myAttendance: [EMPLOYEE],
+};
+
+export const can = (user, permission) => !!user && (ACCESS[permission] ?? []).includes(user.role);
+
+export const homePathFor = (user) => (user?.role === EMPLOYEE ? '/my-attendance' : '/dashboard');
