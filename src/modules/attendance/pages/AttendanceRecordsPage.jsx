@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { ClipboardPen, Eye, FilterX, RotateCw, XCircle } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Card } from '@/shared/ui/Card';
@@ -49,7 +50,27 @@ export default function AttendanceRecordsPage() {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState({ by: 'attendanceTime', direction: 'DESC' });
-  const [selected, setSelected] = useState(null);
+  // Open record lives in the URL (?record=ID) so a record can be linked/shared — loaded via GET /records/{id}
+  const [searchParams, setSearchParams] = useSearchParams();
+  const recordParam = searchParams.get('record');
+  const [selectedRow, setSelectedRow] = useState(null);
+  const selected = recordParam
+    ? selectedRow && String(selectedRow.id) === recordParam
+      ? selectedRow
+      : { id: recordParam }
+    : null;
+  const setSelected = (row) => {
+    setSelectedRow(row);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (row) next.set('record', String(row.id));
+        else next.delete('record');
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const [cancelTarget, setCancelTarget] = useState(null);
   const [manualOpen, setManualOpen] = useState(false);
 

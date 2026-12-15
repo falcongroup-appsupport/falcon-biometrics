@@ -1,19 +1,25 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getErrorMessage } from '@/shared/api/apiUtils';
+import { fetchAllPages, getErrorMessage } from '@/shared/api/apiUtils';
 import { PAGE_SIZE } from '@/shared/utils/enums';
 import { attendanceApi } from '../api/attendanceApi';
-import { toAttendancePage } from '../utils/normalizeAttendance';
+import { normalizeAttendance, toAttendancePage } from '../utils/normalizeAttendance';
 
 export const attendanceKeys = {
   all: ['attendance'],
   records: (params) => ['attendance', 'records', params],
+  allRecords: (params) => ['attendance', 'records-all', params],
+  record: (id) => ['attendance', 'record', String(id)],
   history: (employeeId, page) => ['attendance', 'history', String(employeeId), page],
+  day: (employeeId, date) => ['attendance', 'day', String(employeeId), date],
   daily: (employeeId, date) => ['attendance', 'daily', String(employeeId), date],
   monthly: (employeeId, month) => ['attendance', 'monthly', String(employeeId), month],
   dashboard: (params) => ['attendance', 'dashboard', params],
 };
 
+const byTimeAsc = (a, b) => new Date(a.attendanceTime) - new Date(b.attendanceTime);
+
+/** One page of GET /attendance/records (10.1–10.20) — backend filters, sorts and pages */
 export function useAttendanceRecords(params, options = {}) {
   const size = params.size ?? PAGE_SIZE;
   return useQuery({
@@ -25,6 +31,29 @@ export function useAttendanceRecords(params, options = {}) {
   });
 }
 
+/** Every matching record (all pages, 100 per request) — dashboard charts */
+export function useAllAttendanceRecords(params, options = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.allRecords(params),
+    queryFn: () => fetchAllPages((p) => attendanceApi.records({ ...params, ...p })),
+    select: (items) => items.map(normalizeAttendance),
+    ...options,
+  });
+}
+
+/** GET /attendance/records/{id} (10.3) — fresh record for the detail drawer and ?record= links */
+export function useAttendanceRecord(id, options = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.record(id),
+    queryFn: () => attendanceApi.record(id),
+    select: normalizeAttendance,
+    enabled: id != null && id !== '',
+    retry: false,
+    ...options,
+  });
+}
+
+/** GET /attendance/employees/{id}/history (11.1) */
 export function useAttendanceHistory(employeeId, page) {
   return useQuery({
     queryKey: attendanceKeys.history(employeeId, page),
@@ -36,34 +65,35 @@ export function useAttendanceHistory(employeeId, page) {
 }
 
 /**
- * All records for one employee on one day (map + event list).
- * The records API has no employeeId filter, so it searches by employee code
- * and keeps only exact employeeId matches (and the requested attendanceDate, when present).
+ * All records for one employee on one day (map + day story).
+ * The records API has no employeeId filter, so it searches by employee code (10.8) for that date (10.10)
+ * and keeps only exact employeeId + attendanceDate matches.
  */
 export function useEmployeeDayRecords(employeeId, employeeCodeValue, date) {
-  const params = {
-    keyword: employeeCodeValue,
-    fromDate: date,
-    toDate: date,
-    page: 0,
-    size: 200,
-    sortBy: 'attendanceTime',
-    sortDirection: 'ASC',
-  };
   return useQuery({
-    queryKey: ['attendance', 'day', String(employeeId), date],
-    queryFn: () => attendanceApi.records(params),
-    select: (data) => {
-      const page = toAttendancePage(data, { page: 0, size: 200 });
-      return page.items
+    queryKey: attendanceKeys.day(employeeId, date),
+    queryFn: () =>
+      fetchAllPages((p) =>
+        attendanceApi.records({
+          keyword: employeeCodeValue,
+          fromDate: date,
+          toDate: date,
+          sortBy: 'attendanceTime',
+          sortDirection: 'ASC',
+          ...p,
+        }),
+      ),
+    select: (items) =>
+      items
+        .map(normalizeAttendance)
         .filter((r) => String(r.employeeId) === String(employeeId))
         .filter((r) => !r.attendanceDate || r.attendanceDate === date)
-        .sort((a, b) => new Date(a.attendanceTime) - new Date(b.attendanceTime));
-    },
+        .sort(byTimeAsc),
     enabled: !!employeeId && !!employeeCodeValue && !!date,
   });
 }
 
+/** GET /attendance/employees/{id}/daily-summary (11.2) */
 export function useDailySummary(employeeId, date) {
   return useQuery({
     queryKey: attendanceKeys.daily(employeeId, date),
@@ -72,6 +102,7 @@ export function useDailySummary(employeeId, date) {
   });
 }
 
+/** GET /attendance/employees/{id}/monthly-summary (11.3) */
 export function useMonthlySummary(employeeId, month) {
   return useQuery({
     queryKey: attendanceKeys.monthly(employeeId, month),
@@ -80,6 +111,7 @@ export function useMonthlySummary(employeeId, month) {
   });
 }
 
+/** GET /attendance/dashboard (12.1–12.4) */
 export function useAttendanceDashboard(params) {
   return useQuery({
     queryKey: attendanceKeys.dashboard(params),
@@ -88,6 +120,7 @@ export function useAttendanceDashboard(params) {
   });
 }
 
+/** POST /attendance/manual (13.1 / 13.2) */
 export function useCreateManualAttendance() {
   const qc = useQueryClient();
   return useMutation({
@@ -100,6 +133,7 @@ export function useCreateManualAttendance() {
   });
 }
 
+/** PATCH /attendance/records/{id}/cancel (13.3) */
 export function useCancelAttendance() {
   const qc = useQueryClient();
   return useMutation({

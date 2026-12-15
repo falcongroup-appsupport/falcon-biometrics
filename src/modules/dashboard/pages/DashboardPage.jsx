@@ -12,14 +12,11 @@ import { Input, Select } from '@/shared/forms/Fields';
 import { formatDate, formatNumber, formatTime, todayISO } from '@/shared/utils/format';
 import { attendanceTimeOf, employeeCode, employeeName, locationOf } from '@/shared/utils/entity';
 import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
-import { useAttendanceDashboard, useAttendanceRecords } from '@/modules/attendance/hooks/useAttendance';
+import { useAllAttendanceRecords, useAttendanceDashboard } from '@/modules/attendance/hooks/useAttendance';
 import { usePendingEmployees } from '@/modules/employees/hooks/useEmployees';
 import { PersonCell } from '@/shared/ui/Avatar';
 import { DashboardBreakdowns, DashboardMetrics } from '../components/DashboardMetrics';
 import { HourlyActivityChart, RecentActivity, SourceBreakdown } from '../components/ActivityCharts';
-
-/** Max records pulled for the day's charts — raise if a single day exceeds it */
-const DAY_SAMPLE_SIZE = 500;
 
 export default function DashboardPage() {
   const [date, setDate] = useState(todayISO);
@@ -32,15 +29,14 @@ export default function DashboardPage() {
   const scope = useMemo(() => ({ date, companyId, departmentId }), [date, companyId, departmentId]);
   const dashboard = useAttendanceDashboard(scope);
 
-  const dayRecords = useAttendanceRecords(
+  // Every valid record for the day (all pages) — charts, counts and latest activity
+  const dayRecords = useAllAttendanceRecords(
     {
       fromDate: date,
       toDate: date,
       companyId,
       departmentId,
       recordStatus: 'VALID',
-      page: 0,
-      size: DAY_SAMPLE_SIZE,
       sortBy: 'attendanceTime',
       sortDirection: 'DESC',
     },
@@ -48,7 +44,7 @@ export default function DashboardPage() {
   );
   const pending = usePendingEmployees();
 
-  const records = useMemo(() => dayRecords.data?.items ?? [], [dayRecords.data]);
+  const records = useMemo(() => dayRecords.data ?? [], [dayRecords.data]);
   const checkIns = records.filter((r) => r.attendanceType === 'CHECK_IN').length;
   const checkOuts = records.filter((r) => r.attendanceType === 'CHECK_OUT').length;
   const uniqueEmployees = new Set(records.map((r) => r.employeeId ?? employeeCode(r))).size;
@@ -191,11 +187,6 @@ export default function DashboardPage() {
 
         <DashboardBreakdowns data={dashboard.data} />
 
-        {dayRecords.data && dayRecords.data.total > records.length && (
-          <p className="text-xs text-ink-faint">
-            Charts use the latest {formatNumber(records.length)} of {formatNumber(dayRecords.data.total)} records for this day.
-          </p>
-        )}
       </div>
     </>
   );

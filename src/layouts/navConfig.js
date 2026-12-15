@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Network,
   ShieldCheck,
+  Stethoscope,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -38,6 +39,9 @@ export const NAV_GROUPS = [
   },
   {
     label: 'Administration',
-    items: [{ to: '/users', label: 'Users', icon: ShieldCheck, permission: 'users' }],
+    items: [
+      { to: '/users', label: 'Users', icon: ShieldCheck, permission: 'users' },
+      { to: '/system/api-check', label: 'API check', icon: Stethoscope, permission: 'system' },
+    ],
   },
 ];

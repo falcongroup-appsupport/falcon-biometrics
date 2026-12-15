@@ -2,35 +2,26 @@ import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { addDays, format, parseISO } from 'date-fns';
 import {
+  Ban,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
   ClipboardPen,
-  Clock3,
-  Coffee,
-  Gauge,
-  Layers,
+  Crosshair,
   ListOrdered,
-  LogIn,
-  LogOut,
   Map as MapIcon,
   ScanFace,
-  Timer,
 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
-import { Badge, EnumBadge } from '@/shared/ui/Badge';
-import { StatCard } from '@/shared/ui/StatCard';
 import { EmptyState, ErrorBanner } from '@/shared/ui/Feedback';
 import { Skeleton } from '@/shared/ui/Spinner';
 import { Input } from '@/shared/forms/Fields';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
-import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE } from '@/shared/utils/enums';
-import { cn } from '@/shared/utils/cn';
-import { formatDate, formatDurationShort, formatHours, formatTime, humanize, todayISO } from '@/shared/utils/format';
-import { attendanceTimeOf, companyNameOf, departmentNameOf, employeeCode, employeeName, locationOf } from '@/shared/utils/entity';
+import { formatDate, formatTime, todayISO } from '@/shared/utils/format';
+import { attendanceTimeOf, companyNameOf, departmentNameOf, employeeCode, employeeName } from '@/shared/utils/entity';
 import { useEmployee } from '@/modules/employees/hooks/useEmployees';
 import { useDailySummary, useEmployeeDayRecords } from '../hooks/useAttendance';
 import { DayTimeline } from '../components/DayTimeline';
@@ -38,28 +29,7 @@ import { AttendanceMap, toMapPoints } from '../components/AttendanceMap';
 import { AttendanceDetailDrawer } from '../components/AttendanceDetailDrawer';
 import { ManualAttendanceModal } from '../components/ManualAttendanceModal';
 import { formatSimilarity } from '../components/attendanceColumns';
-
-/** Match a timeline boundary to the record that created it (same type, within 2 min) */
-const findRecord = (records, type, iso) => {
-  if (!iso) return null;
-  const t = new Date(iso).getTime();
-  let best = null;
-  let bestDiff = 120_000;
-  records.forEach((r) => {
-    if (r.attendanceType !== type || r.recordStatus === 'CANCELLED') return;
-    const diff = Math.abs(new Date(attendanceTimeOf(r)).getTime() - t);
-    if (diff <= bestDiff) {
-      best = r;
-      bestDiff = diff;
-    }
-  });
-  return best;
-};
-
-const shortAddress = (r) => {
-  const a = locationOf(r)?.address ?? r?.reportedWorkLocation;
-  return a ? a.split(' - ').slice(0, 2).join(' - ') : null;
-};
+import { DayStory, DaySummaryHero, InfoChip, dayStatus } from '../components/DaySummary';
 
 function DateNavigator({ date, onChange }) {
   const today = todayISO();
@@ -82,136 +52,15 @@ function DateNavigator({ date, onChange }) {
   );
 }
 
-function EventList({ records, pointNumbers, selectedId, onSelect, onOpen, loading }) {
-  if (loading) {
-    return (
-      <div className="space-y-3 p-4">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-14 w-full" />
-        ))}
-      </div>
-    );
-  }
-  if (!records.length) return <EmptyState icon={ListOrdered} title="No records" description="Nothing was recorded on this day." />;
-
-  return (
-    <ol className="divide-y divide-line">
-      {records.map((r) => {
-        const n = pointNumbers[r.id];
-        const cancelled = r.recordStatus === 'CANCELLED';
-        const isIn = r.attendanceType === 'CHECK_IN';
-        return (
-          <li key={r.id}>
-            <button
-              type="button"
-              onClick={() => (n ? onSelect(r.id) : onOpen(r))}
-              onDoubleClick={() => onOpen(r)}
-              className={cn(
-                'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/70 focus-visible:bg-surface-2 focus-visible:outline-none',
-                selectedId === r.id && 'bg-brand-600/5',
-                cancelled && 'opacity-55',
-              )}
-            >
-              <span
-                className={cn(
-                  'tabular mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white',
-                  !n ? 'bg-zinc-400 dark:bg-zinc-700' : isIn ? 'bg-series-in' : 'bg-series-out',
-                )}
-                aria-hidden="true"
-              >
-                {n ?? '–'}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="tabular text-sm font-semibold text-ink">{formatTime(attendanceTimeOf(r))}</span>
-                  <EnumBadge map={ATTENDANCE_TYPE} value={r.attendanceType} />
-                  {cancelled && <Badge tone="danger">Cancelled</Badge>}
-                  {r.attendanceSource === 'HR_MANUAL' && <Badge tone="warning">Manual</Badge>}
-                </div>
-                <p className="mt-1 truncate text-xs text-ink-muted" title={locationOf(r)?.address ?? undefined}>
-                  {shortAddress(r) ?? 'No location'}
-                </p>
-                <p className="mt-0.5 font-mono text-[11px] text-ink-faint">
-                  {[
-                    r.faceSimilarity != null && `Face ${formatSimilarity(r.faceSimilarity)}${r.matchedPose ? ` · ${humanize(r.matchedPose)}` : ''}`,
-                    locationOf(r)?.accuracy != null && `± ${Math.round(locationOf(r).accuracy)} m`,
-                    r.attendanceSource && r.attendanceSource !== 'HR_MANUAL' && ATTENDANCE_SOURCE[r.attendanceSource]?.label,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-              <span className="mt-0.5 shrink-0 text-[11px] font-medium text-brand-600 dark:text-brand-400" onClick={(e) => { e.stopPropagation(); onOpen(r); }}>
-                Details
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function SessionsTable({ sessions }) {
-  if (!sessions.length) return <EmptyState icon={Layers} title="No working sessions" />;
-  return (
-    <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
-        <thead>
-          <tr className="text-xs text-ink-muted">
-            {['#', 'Check-in', 'Check-out', 'Worked', 'Break after', 'Check-in location', 'Check-out location'].map((h) => (
-              <th key={h} className="border-b border-line bg-surface-2/60 px-4 py-2.5 font-medium whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.map((s) => (
-            <tr key={s.n}>
-              <td className="tabular border-b border-line px-4 py-3 font-mono text-xs text-ink-faint">{s.n}</td>
-              <td className="border-b border-line px-4 py-3 whitespace-nowrap">
-                <p className="tabular font-medium text-ink">{formatTime(s.start)}</p>
-                {s.inRecord?.faceSimilarity != null && <p className="font-mono text-[11px] text-ink-faint">Face {formatSimilarity(s.inRecord.faceSimilarity)}</p>}
-              </td>
-              <td className="border-b border-line px-4 py-3 whitespace-nowrap">
-                {s.end ? (
-                  <>
-                    <p className="tabular font-medium text-ink">{formatTime(s.end)}</p>
-                    {s.outRecord?.faceSimilarity != null && <p className="font-mono text-[11px] text-ink-faint">Face {formatSimilarity(s.outRecord.faceSimilarity)}</p>}
-                  </>
-                ) : (
-                  <Badge tone="success" dot>
-                    Still working
-                  </Badge>
-                )}
-              </td>
-              <td className="tabular border-b border-line px-4 py-3 font-medium whitespace-nowrap text-ink">{formatDurationShort(s.duration)}</td>
-              <td className="tabular border-b border-line px-4 py-3 whitespace-nowrap text-ink-muted">{s.breakAfter != null ? formatDurationShort(s.breakAfter) : '—'}</td>
-              <td className="max-w-56 border-b border-line px-4 py-3">
-                <p className="truncate text-xs text-ink-muted" title={locationOf(s.inRecord)?.address ?? undefined}>
-                  {shortAddress(s.inRecord) ?? '—'}
-                </p>
-              </td>
-              <td className="max-w-56 border-b border-line px-4 py-3">
-                <p className="truncate text-xs text-ink-muted" title={locationOf(s.outRecord)?.address ?? undefined}>
-                  {shortAddress(s.outRecord) ?? '—'}
-                </p>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export default function EmployeeDayPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const date = searchParams.get('date') || todayISO();
-  const setDate = (d) => setSearchParams({ date: d }, { replace: true });
+  const setDate = (d) => {
+    setSelectedId(null);
+    setSearchParams({ date: d }, { replace: true });
+  };
 
   const [selectedId, setSelectedId] = useState(null);
   const [openRecord, setOpenRecord] = useState(null);
@@ -223,34 +72,32 @@ export default function EmployeeDayPage() {
   const recordsQ = useEmployeeDayRecords(id, employeeCode(employee), date);
 
   const s = summaryQ.data ?? {};
+  const status = dayStatus(s);
   const records = useMemo(() => recordsQ.data ?? [], [recordsQ.data]);
+  const valid = useMemo(() => records.filter((r) => r.recordStatus !== 'CANCELLED'), [records]);
+  const cancelled = records.filter((r) => r.recordStatus === 'CANCELLED');
 
-  const points = useMemo(() => toMapPoints(records.filter((r) => r.recordStatus !== 'CANCELLED')), [records]);
+  const points = useMemo(() => toMapPoints(valid), [valid]);
   const pointNumbers = useMemo(() => Object.fromEntries(points.map((p) => [p.id, p.n])), [points]);
 
-  const sessions = useMemo(() => {
-    const tl = s.timeline ?? [];
-    return tl
-      .map((seg, i) => ({ seg, next: tl[i + 1] }))
-      .filter(({ seg }) => seg.type === 'WORKING')
-      .map(({ seg, next }, i) => ({
-        n: i + 1,
-        start: seg.startTime,
-        end: seg.endTime,
-        duration: seg.durationSeconds,
-        breakAfter: next?.type === 'BREAK' ? next.durationSeconds : null,
-        inRecord: findRecord(records, 'CHECK_IN', seg.startTime),
-        outRecord: findRecord(records, 'CHECK_OUT', seg.endTime),
-      }));
-  }, [s.timeline, records]);
-
-  const faceScores = records.filter((r) => r.faceSimilarity != null && r.recordStatus !== 'CANCELLED').map((r) => r.faceSimilarity);
+  const faceScores = valid.filter((r) => r.faceSimilarity != null).map((r) => r.faceSimilarity);
   const avgFace = faceScores.length ? faceScores.reduce((a, b) => a + b, 0) / faceScores.length : null;
-  const minFace = faceScores.length ? Math.min(...faceScores) : null;
-  const workRatio = s.totalElapsedSeconds ? Math.round((s.totalWorkingSeconds / s.totalElapsedSeconds) * 100) : null;
-  const loading = summaryQ.isLoading;
-  const hasActivity = !!(s.totalCheckIns || s.totalCheckOuts || s.timeline?.length);
-  const isToday = date === todayISO();
+  const avgAccuracy = points.length ? Math.round(points.reduce((a, p) => a + (Number(p.accuracy) || 0), 0) / points.length) : null;
+
+  const extras = (
+    <>
+      {avgFace != null && (
+        <InfoChip icon={ScanFace}>
+          Face match <span className="tabular font-semibold text-ink">{formatSimilarity(avgFace)}</span>
+        </InfoChip>
+      )}
+      {avgAccuracy != null && (
+        <InfoChip icon={Crosshair}>
+          GPS <span className="tabular font-semibold text-ink">± {avgAccuracy} m</span>
+        </InfoChip>
+      )}
+    </>
+  );
 
   if (employeeQ.error) {
     return (
@@ -283,109 +130,99 @@ export default function EmployeeDayPage() {
 
       {summaryQ.error && <ErrorBanner error={summaryQ.error} onRetry={summaryQ.refetch} title="Could not load daily summary" className="mb-6" />}
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {s.currentlyCheckedIn && (
-          <Badge tone="success" dot>
-            Currently checked in
-          </Badge>
-        )}
-        {s.incompleteAttendance && (
-          <Badge tone="warning" dot>
-            Incomplete attendance
-          </Badge>
-        )}
-        {!loading && hasActivity && !s.currentlyCheckedIn && !s.incompleteAttendance && (
-          <Badge tone="neutral" dot>
-            Day complete
-          </Badge>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="Worked" value={formatHours(s.totalWorkingHours, s.totalWorkingSeconds)} hint={workRatio != null ? `${workRatio}% of elapsed time` : undefined} icon={Timer} accent loading={loading} />
-        <StatCard label="Break" value={formatHours(s.totalBreakHours, s.totalBreakSeconds)} hint={`${Math.max(0, sessions.length - 1)} break${sessions.length - 1 === 1 ? '' : 's'}`} icon={Coffee} loading={loading} />
-        <StatCard label="Elapsed" value={formatHours(s.totalElapsedHours, s.totalElapsedSeconds)} hint="First check-in → last check-out" icon={Clock3} loading={loading} />
-        <StatCard label="Sessions" value={sessions.length} hint={`${s.totalCheckIns ?? 0} in · ${s.totalCheckOuts ?? 0} out`} icon={Layers} loading={loading} />
-        <StatCard label="First check-in" value={formatTime(s.firstCheckIn)} icon={LogIn} loading={loading} />
-        <StatCard label="Last check-out" value={formatTime(s.lastCheckOut)} hint={s.currentlyCheckedIn ? 'Still checked in' : undefined} icon={LogOut} loading={loading} />
-        <StatCard label="Avg face match" value={formatSimilarity(avgFace)} hint={minFace != null ? `Lowest ${formatSimilarity(minFace)}` : undefined} icon={ScanFace} loading={recordsQ.isLoading} />
-        <StatCard
-          label="GPS accuracy"
-          value={points.length ? `± ${Math.round(points.reduce((a, p) => a + (Number(p.accuracy) || 0), 0) / points.length)} m` : '—'}
-          hint={`${points.length} located record${points.length === 1 ? '' : 's'}`}
-          icon={Gauge}
-          loading={recordsQ.isLoading}
-        />
-      </div>
-
-      <Card className="mt-6">
-        <CardHeader title="Timeline" description="Local time · hover a block for details" icon={CalendarClock} />
-        <CardBody>
-          {loading ? (
-            <Skeleton className="h-20 w-full" />
-          ) : hasActivity ? (
-            <DayTimeline timeline={s.timeline ?? []} live={isToday && s.currentlyCheckedIn} />
+      {/* 1 · Summary */}
+      <Card>
+        <CardBody className="p-6">
+          {summaryQ.isLoading ? (
+            <div className="flex gap-6">
+              <Skeleton className="size-44 rounded-full" />
+              <div className="flex-1 space-y-3">
+                <Skeleton className="h-6 w-32" />
+                <Skeleton className="h-7 w-3/4" />
+                <Skeleton className="h-20 w-full" />
+              </div>
+            </div>
+          ) : status.key === 'none' ? (
+            <EmptyState icon={CalendarClock} title="No attendance on this day" description="No check-ins or check-outs were recorded. Use the arrows to move to another day." />
           ) : (
-            <EmptyState icon={CalendarClock} title="No attendance on this day" description="No check-ins or check-outs were recorded." />
+            <DaySummaryHero summary={s} name={employeeName(employee)} extras={extras} />
           )}
         </CardBody>
       </Card>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <CardHeader
-            title="Locations"
-            description="Numbered in order · dashed line shows movement · circles show GPS accuracy"
-            icon={MapIcon}
-          />
-          <CardBody className="p-3">
-            {recordsQ.error ? (
-              <ErrorBanner error={recordsQ.error} onRetry={recordsQ.refetch} title="Could not load records" />
-            ) : recordsQ.isLoading || employeeQ.isLoading ? (
-              <Skeleton className="h-[440px] w-full rounded-xl" />
-            ) : (
-              <AttendanceMap points={points} selectedId={selectedId} onSelect={setSelectedId} className="h-[440px]" />
-            )}
-          </CardBody>
-        </Card>
+      {status.key !== 'none' && !summaryQ.isLoading && (
+        <>
+          {/* 2 · Timeline */}
+          <Card className="mt-6">
+            <CardHeader title="Timeline" description="Local time · hover a block to see its times" icon={CalendarClock} />
+            <CardBody>
+              <DayTimeline timeline={s.timeline ?? []} summary={s} />
+            </CardBody>
+          </Card>
 
-        <Card className="flex flex-col lg:col-span-2">
-          <CardHeader
-            title="Events"
-            description="Click to locate on the map"
-            icon={ListOrdered}
-            actions={<span className="tabular text-xs text-ink-faint">{records.length} records</span>}
-          />
-          <div className="scrollbar-thin max-h-[464px] flex-1 overflow-y-auto">
-            <EventList
-              records={records}
-              pointNumbers={pointNumbers}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onOpen={setOpenRecord}
-              loading={recordsQ.isLoading || employeeQ.isLoading}
-            />
+          {/* 3 · Story + map */}
+          <div className="mt-6 grid gap-6 lg:grid-cols-5">
+            <Card className="flex flex-col lg:col-span-2">
+              <CardHeader title="How the day went" description="Tap a check-in or check-out to find it on the map" icon={ListOrdered} />
+              <div className="scrollbar-thin max-h-[560px] flex-1 overflow-y-auto px-3 py-3">
+                {recordsQ.isLoading || employeeQ.isLoading ? (
+                  <div className="space-y-3 p-2">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <Skeleton key={i} className="h-12 w-full" />
+                    ))}
+                  </div>
+                ) : (
+                  <DayStory
+                    timeline={s.timeline ?? []}
+                    summary={s}
+                    records={valid}
+                    pointNumbers={pointNumbers}
+                    selectedId={selectedId}
+                    onSelect={(r) => (pointNumbers[r.id] ? setSelectedId(r.id) : setOpenRecord(r))}
+                    onOpen={setOpenRecord}
+                  />
+                )}
+                {cancelled.length > 0 && (
+                  <div className="mx-2 mt-4 rounded-xl border border-dashed border-line p-3">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+                      <Ban className="size-3.5" aria-hidden="true" />
+                      {cancelled.length} cancelled record{cancelled.length > 1 ? 's' : ''} (not counted)
+                    </p>
+                    <ul className="mt-2 space-y-1">
+                      {cancelled.map((r) => (
+                        <li key={r.id}>
+                          <button type="button" onClick={() => setOpenRecord(r)} className="tabular text-xs text-ink-faint line-through hover:text-ink">
+                            {formatTime(attendanceTimeOf(r))} · {r.attendanceType === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            <Card className="lg:col-span-3">
+              <CardHeader
+                title="Where they checked in and out"
+                description="Pins are numbered in order · circles show GPS accuracy"
+                icon={MapIcon}
+              />
+              <CardBody className="p-3">
+                {recordsQ.error ? (
+                  <ErrorBanner error={recordsQ.error} onRetry={recordsQ.refetch} title="Could not load locations" />
+                ) : recordsQ.isLoading || employeeQ.isLoading ? (
+                  <Skeleton className="h-[540px] w-full rounded-xl" />
+                ) : (
+                  <AttendanceMap points={points} selectedId={selectedId} onSelect={setSelectedId} className="h-[540px]" />
+                )}
+              </CardBody>
+            </Card>
           </div>
-        </Card>
-      </div>
+        </>
+      )}
 
-      <Card className="mt-6 overflow-hidden">
-        <CardHeader title="Working sessions" description="Each check-in → check-out pair from the daily summary" icon={Layers} />
-        {loading ? (
-          <div className="p-5">
-            <Skeleton className="h-32 w-full" />
-          </div>
-        ) : (
-          <SessionsTable sessions={sessions} />
-        )}
-      </Card>
-
-      <AttendanceDetailDrawer
-        record={openRecord}
-        onClose={() => setOpenRecord(null)}
-        canCancel={false}
-        hideDayLink
-      />
+      <AttendanceDetailDrawer record={openRecord} onClose={() => setOpenRecord(null)} canCancel={false} hideDayLink />
       <ManualAttendanceModal open={manualOpen} onClose={() => setManualOpen(false)} employee={employee} />
     </>
   );

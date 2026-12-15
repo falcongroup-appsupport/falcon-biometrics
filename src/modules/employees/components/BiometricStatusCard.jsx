@@ -65,6 +65,47 @@ export function BiometricChecks({ status, compact = false }) {
   );
 }
 
+/**
+ * V2 migration guidance (spec §16):
+ * legacy model → reset templates → employee re-registers in the app → verify → (re)approve.
+ */
+export function migrationState(status) {
+  if (!status) return null;
+  const templates = Number(status.totalTemplates ?? 0);
+  if (status.modelVersion && status.modelVersion !== EXPECTED_BIOMETRICS.modelVersion && templates > 0) return 'legacy';
+  if (templates === 0 || !status.biometricCompleted) return 'awaiting';
+  return null;
+}
+
+function MigrationNotice({ status, canReset, onReset }) {
+  const state = migrationState(status);
+  if (!state) return null;
+  if (state === 'legacy') {
+    return (
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+        <p className="font-medium text-amber-700 dark:text-amber-400">Old face templates</p>
+        <p className="mt-0.5 text-ink-muted">
+          These templates use an older model and won't match the V2 app. Reset them, then ask the employee to register their face again in
+          the mobile app (front, right and left).
+        </p>
+        {canReset && (
+          <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onReset} className="mt-2.5">
+            Reset templates
+          </Button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm">
+      <p className="font-medium text-sky-700 dark:text-sky-400">Waiting for face registration</p>
+      <p className="mt-0.5 text-ink-muted">
+        The employee needs to register their face in the mobile app (front, right and left). This card updates once all three poses are saved.
+      </p>
+    </div>
+  );
+}
+
 export function BiometricStatusCard({ employeeId, onReset, canReset }) {
   const { data, isLoading, error, refetch } = useBiometricStatus(employeeId);
 
@@ -94,7 +135,10 @@ export function BiometricStatusCard({ employeeId, onReset, canReset }) {
         ) : isLoading ? (
           <Skeleton className="h-40 w-full" />
         ) : (
-          <BiometricChecks status={data} />
+          <div className="space-y-4">
+            <MigrationNotice status={data} canReset={canReset} onReset={onReset} />
+            <BiometricChecks status={data} />
+          </div>
         )}
       </CardBody>
     </Card>

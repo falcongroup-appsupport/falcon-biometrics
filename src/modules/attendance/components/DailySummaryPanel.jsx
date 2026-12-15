@@ -1,61 +1,71 @@
 import { Link } from 'react-router';
-import { ArrowRight, Clock3, Coffee, LogIn, LogOut, Timer } from 'lucide-react';
-import { Badge } from '@/shared/ui/Badge';
-import { StatCard } from '@/shared/ui/StatCard';
+import { ArrowRight, CalendarClock, Clock3, ListOrdered } from 'lucide-react';
 import { EmptyState, ErrorBanner } from '@/shared/ui/Feedback';
 import { Skeleton } from '@/shared/ui/Spinner';
-import { formatHours, formatTime, todayISO } from '@/shared/utils/format';
+import { todayISO } from '@/shared/utils/format';
 import { useDailySummary } from '../hooks/useAttendance';
 import { DayTimeline } from './DayTimeline';
+import { DayStory, DaySummaryHero, dayStatus } from './DaySummary';
 
-/** Compact daily summary used in the employee tabs and "My attendance". dayHref links to the full day page. */
-export function DailySummaryPanel({ employeeId, date, dayHref }) {
+const SectionTitle = ({ icon: Icon, children }) => (
+  <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-semibold text-ink">
+    <Icon className="size-4 text-ink-faint" aria-hidden="true" />
+    {children}
+  </h3>
+);
+
+/** Daily summary used in the employee tabs and "My attendance". dayHref links to the full day page with map. */
+export function DailySummaryPanel({ employeeId, date, dayHref, name }) {
   const { data, isLoading, error, refetch } = useDailySummary(employeeId, date);
 
   if (error) return <ErrorBanner error={error} onRetry={refetch} title="Could not load daily summary" />;
 
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex gap-6">
+          <Skeleton className="size-44 rounded-full" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-20 w-full" />
+          </div>
+        </div>
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
+  }
+
   const s = data ?? {};
-  const hasActivity = !!(s.totalCheckIns || s.totalCheckOuts || s.timeline?.length);
-  const workRatio = s.totalElapsedSeconds ? Math.round((s.totalWorkingSeconds / s.totalElapsedSeconds) * 100) : null;
+  if (dayStatus(s).key === 'none') {
+    return <EmptyState icon={Clock3} title="No attendance on this day" description="No check-ins or check-outs were recorded." />;
+  }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {s.currentlyCheckedIn && (
-          <Badge tone="success" dot>
-            Currently checked in
-          </Badge>
-        )}
-        {s.incompleteAttendance && (
-          <Badge tone="warning" dot>
-            Incomplete attendance
-          </Badge>
-        )}
-        {dayHref && hasActivity && (
-          <Link
-            to={dayHref}
-            className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-          >
-            Full day view with map <ArrowRight className="size-3" aria-hidden="true" />
-          </Link>
-        )}
-      </div>
+    <div className="space-y-8">
+      <DaySummaryHero summary={s} name={name} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Worked" value={formatHours(s.totalWorkingHours, s.totalWorkingSeconds)} hint={workRatio != null ? `${workRatio}% of elapsed` : undefined} icon={Timer} accent loading={isLoading} />
-        <StatCard label="Break" value={formatHours(s.totalBreakHours, s.totalBreakSeconds)} icon={Coffee} loading={isLoading} />
-        <StatCard label="Elapsed" value={formatHours(s.totalElapsedHours, s.totalElapsedSeconds)} icon={Clock3} loading={isLoading} />
-        <StatCard label="First check-in" value={formatTime(s.firstCheckIn)} hint={`${s.totalCheckIns ?? 0} check-ins`} icon={LogIn} loading={isLoading} />
-        <StatCard label="Last check-out" value={formatTime(s.lastCheckOut)} hint={`${s.totalCheckOuts ?? 0} check-outs`} icon={LogOut} loading={isLoading} />
-      </div>
-
-      {isLoading ? (
-        <Skeleton className="h-20 w-full" />
-      ) : hasActivity ? (
+      <section>
+        <SectionTitle icon={CalendarClock}>Timeline</SectionTitle>
         <DayTimeline timeline={s.timeline ?? []} live={date === todayISO() && s.currentlyCheckedIn} />
-      ) : (
-        <EmptyState icon={Clock3} title="No attendance on this day" description="No check-ins or check-outs were recorded." />
-      )}
+      </section>
+
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionTitle icon={ListOrdered}>How the day went</SectionTitle>
+          {dayHref && (
+            <Link
+              to={dayHref}
+              className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+            >
+              See locations on the map <ArrowRight className="size-3" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+        <div className="max-w-2xl">
+          <DayStory timeline={s.timeline ?? []} />
+        </div>
+      </section>
     </div>
   );
 }

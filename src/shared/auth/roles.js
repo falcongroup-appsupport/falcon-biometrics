@@ -17,6 +17,7 @@ export const ACCESS = {
   organization: [ADMIN, HR],
   organizationWrite: [ADMIN, HR],
   users: [ADMIN],
+  system: [ADMIN],
   myAttendance: [EMPLOYEE],
 };
 

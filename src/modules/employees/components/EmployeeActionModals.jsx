@@ -12,7 +12,7 @@ import { Skeleton } from '@/shared/ui/Spinner';
 import { companyIdOf, departmentIdOf, employeeCode, employeeName } from '@/shared/utils/entity';
 import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
 import { useApproveEmployee, useBiometricStatus, useRejectEmployee, useResetBiometrics } from '../hooks/useEmployees';
-import { BiometricChecks } from './BiometricStatusCard';
+import { BiometricChecks, migrationState } from './BiometricStatusCard';
 
 const approveSchema = z.object({
   companyId: z.string().min(1, 'Select a company'),
@@ -26,7 +26,7 @@ export function ApproveEmployeeModal({ employee, onClose }) {
   const open = !!employee;
   const mutation = useApproveEmployee();
   const biometrics = useBiometricStatus(employee?.id);
-  const companies = useCompanyOptions();
+  const companies = useCompanyOptions({ activeOnly: true });
 
   const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(approveSchema),
@@ -34,7 +34,7 @@ export function ApproveEmployeeModal({ employee, onClose }) {
   });
 
   const companyId = useWatch({ control, name: 'companyId' });
-  const departments = useDepartmentOptions(companyId);
+  const departments = useDepartmentOptions(companyId, { activeOnly: true });
 
   useEffect(() => {
     if (employee) {
@@ -121,7 +121,16 @@ export function ApproveEmployeeModal({ employee, onClose }) {
             ) : biometrics.error ? (
               <p className="text-sm text-ink-muted">No biometric templates found for this employee.</p>
             ) : (
-              <BiometricChecks status={biometrics.data} />
+              <>
+                <BiometricChecks status={biometrics.data} />
+                {migrationState(biometrics.data) && (
+                  <p className="mt-3 rounded-lg bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
+                    {migrationState(biometrics.data) === 'legacy'
+                      ? 'Templates are from an old model. Reset them and have the employee re-register before approving.'
+                      : 'Face registration is not complete yet. Attendance will not work until all three poses are saved.'}
+                  </p>
+                )}
+              </>
             )}
           </aside>
         </div>

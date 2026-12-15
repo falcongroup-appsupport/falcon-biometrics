@@ -152,6 +152,7 @@ export default function EmployeeDetailPage() {
           canCancel={can(user, 'cancelAttendance')}
           onCancelRecord={setCancelTarget}
           dayHref={(date) => `/employees/${id}/day?date=${date}`}
+          name={employeeName(employee)}
         />
       </div>
 

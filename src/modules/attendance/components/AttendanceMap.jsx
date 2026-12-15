@@ -8,12 +8,28 @@ import { cn } from '@/shared/utils/cn';
 import { formatTime } from '@/shared/utils/format';
 import { attendanceTimeOf, employeeName, locationOf } from '@/shared/utils/entity';
 
-const TILES = {
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-};
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const CARTO_KEY = import.meta.env.VITE_CARTO_BASEMAP_KEY;
+
+/**
+ * Basemap:
+ * - VITE_CARTO_BASEMAP_KEY set → CARTO raster tiles (Dark Matter / Voyager), which need a free key.
+ * - otherwise → OpenStreetMap standard tiles (no key); dark theme applies a CSS filter to the tiles only.
+ */
+const tileConfig = (theme) =>
+  CARTO_KEY
+    ? {
+        url: `https://basemaps.cartocdn.com/rastertiles/${theme === 'dark' ? 'dark_all' : 'voyager'}/{z}/{x}/{y}.png?key=${CARTO_KEY}`,
+        attribution: `${OSM_ATTRIBUTION} &copy; <a href="https://carto.com/attributions">CARTO</a>`,
+        maxZoom: 20,
+        className: undefined,
+      }
+    : {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: OSM_ATTRIBUTION,
+        maxZoom: 19,
+        className: theme === 'dark' ? 'fb-tiles-dark' : undefined,
+      };
 
 const COLORS = {
   CHECK_IN: { light: '#257de0', dark: '#338ced' },
@@ -75,6 +91,7 @@ export function AttendanceMap({ points, selectedId, onSelect, showPath = true, s
   const { theme } = useTheme();
   const markerRefs = useRef({});
   const selected = useMemo(() => points.find((p) => p.id === selectedId), [points, selectedId]);
+  const tiles = tileConfig(theme);
 
   if (!points.length) {
     return (
@@ -92,11 +109,18 @@ export function AttendanceMap({ points, selectedId, onSelect, showPath = true, s
       <MapContainer
         center={[points[0].lat, points[0].lng]}
         zoom={17}
+        maxZoom={tiles.maxZoom}
         scrollWheelZoom={false}
         className="size-full"
         attributionControl
       >
-        <TileLayer key={theme} url={TILES[theme] ?? TILES.dark} attribution={ATTRIBUTION} subdomains="abcd" maxZoom={20} />
+        <TileLayer
+          key={`${theme}-${tiles.url}`}
+          url={tiles.url}
+          attribution={tiles.attribution}
+          maxZoom={tiles.maxZoom}
+          className={tiles.className}
+        />
         <FitBounds points={points} />
         <FocusSelected point={selected} markerRefs={markerRefs} />
 

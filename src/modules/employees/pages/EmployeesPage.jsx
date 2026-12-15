@@ -102,7 +102,7 @@ export default function EmployeesPage() {
 
       <Card>
         <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <SearchInput value={keyword} onChange={resetPage(setKeyword)} placeholder="Search name or employee code" className="lg:col-span-2" />
+          <SearchInput value={keyword} onChange={resetPage(setKeyword)} placeholder="Search name, employee code or registration ID" className="lg:col-span-2" />
           <Select
             aria-label="Company"
             placeholder="All companies"

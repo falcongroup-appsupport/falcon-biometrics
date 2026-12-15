@@ -50,7 +50,7 @@ function HistoryTable({ employeeId, canCancel, onCancelRecord }) {
  * Daily / monthly / history views shared by the employee detail page and "My attendance".
  * dayHref(date) → link to the full day page (omit where the viewer can't open it).
  */
-export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancelRecord, dayHref }) {
+export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancelRecord, dayHref, name }) {
   const [tab, setTab] = useState('daily');
   const [date, setDate] = useState(todayISO);
   const [month, setMonth] = useState(currentMonthISO);
@@ -71,9 +71,16 @@ export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancel
       ) : (
         <CardBody>
           {tab === 'daily' ? (
-            <DailySummaryPanel employeeId={employeeId} date={date} dayHref={dayHref?.(date)} />
+            <DailySummaryPanel employeeId={employeeId} date={date} dayHref={dayHref?.(date)} name={name} />
           ) : (
-            <MonthlySummaryPanel employeeId={employeeId} month={month} />
+            <MonthlySummaryPanel
+              employeeId={employeeId}
+              month={month}
+              onOpenDay={(d) => {
+                setDate(d);
+                setTab('daily');
+              }}
+            />
           )}
         </CardBody>
       )}

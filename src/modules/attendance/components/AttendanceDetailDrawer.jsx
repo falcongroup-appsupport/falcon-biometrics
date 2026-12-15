@@ -17,8 +17,11 @@ import {
   employeeName,
   locationOf,
 } from '@/shared/utils/entity';
+import { Skeleton } from '@/shared/ui/Spinner';
+import { ErrorBanner } from '@/shared/ui/Feedback';
 import { formatSimilarity } from './attendanceColumns';
 import { AttendanceMap, toMapPoints } from './AttendanceMap';
+import { useAttendanceRecord } from '../hooks/useAttendance';
 
 const Section = ({ title, children }) => (
   <section>
@@ -29,8 +32,15 @@ const Section = ({ title, children }) => (
 
 const mono = (v) => (v ? <span className="font-mono text-xs break-all">{v}</span> : '—');
 
-export function AttendanceDetailDrawer({ record, onClose, onCancelRecord, canCancel, hideDayLink = false }) {
+/**
+ * Record detail panel. `record` may be a full list row or just { id } (from a ?record= link);
+ * either way the latest version is loaded with GET /attendance/records/{id} (10.3).
+ */
+export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecord, canCancel, hideDayLink = false }) {
   const { user } = useAuth();
+  const fresh = useAttendanceRecord(initial?.id);
+  const isFullRow = !!initial?.attendanceType;
+  const record = fresh.data ?? (isFullRow ? initial : null);
   const loc = locationOf(record);
   const dayHref =
     !hideDayLink && record?.employeeId && can(user, 'employees')
@@ -44,10 +54,10 @@ export function AttendanceDetailDrawer({ record, onClose, onCancelRecord, canCan
 
   return (
     <Drawer
-      open={!!record}
+      open={!!initial}
       onClose={onClose}
       title="Attendance record"
-      description={record ? `#${record.id}` : undefined}
+      description={initial ? `#${initial.id}` : undefined}
       footer={
         cancellable && (
           <Button variant="danger" icon={XCircle} onClick={() => onCancelRecord(record)}>
@@ -56,6 +66,14 @@ export function AttendanceDetailDrawer({ record, onClose, onCancelRecord, canCan
         )
       }
     >
+      {!record && fresh.isLoading && (
+        <div className="space-y-4">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-6 w-64" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      )}
+      {!record && fresh.error && <ErrorBanner error={fresh.error} onRetry={fresh.refetch} title="Could not load this record" />}
       {record && (
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-3">

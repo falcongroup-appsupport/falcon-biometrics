@@ -1,153 +1,317 @@
-import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { addHours, startOfHour } from 'date-fns';
-import { cn } from '@/shared/utils/cn';
-import { formatDate, formatDurationShort, formatTime, parseDate } from '@/shared/utils/format';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { addHours, startOfHour } from "date-fns";
+import { Briefcase, Coffee, LogIn, LogOut, TriangleAlert } from "lucide-react";
+import { cn } from "@/shared/utils/cn";
+import {
+  formatDate,
+  formatDurationShort,
+  formatTime,
+  parseDate,
+} from "@/shared/utils/format";
+import { openKind, openSegmentIndex } from "../utils/timeline";
 
-const segEnd = (seg, now) => parseDate(seg.endTime) ?? now;
+const compactDuration = (seconds) => {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h && m) return `${h}h ${m}m`;
+  if (h) return `${h}h`;
+  return `${Math.max(m, 1)}m`;
+};
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+/** Live pixel width of an element, so inline labels only render where they fit */
+function useWidth() {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!ref.current) return undefined;
+    const ro = new ResizeObserver(([entry]) =>
+      setWidth(entry.contentRect.width),
+    );
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
 
 /**
- * Time-scaled day timeline: WORKING / BREAK segments placed on a real clock axis
- * (local time), hour ticks, and check-in / check-out markers.
+ * Day timeline on a real clock (local time).
+ * Working = green, break = red (with a hatch + coffee icon so it doesn't rely on colour alone).
+ * Pass `summary` so a still-open session (checked in now, or a missing check-out) is never shown as a check-out.
  */
-export function DayTimeline({ timeline = [], live = false, compact = false }) {
+export function DayTimeline({ timeline = [], summary }) {
   const [hovered, setHovered] = useState(null);
+  const [barRef, barWidth] = useWidth();
 
   const model = useMemo(() => {
     const now = new Date();
+    const openIdx = openSegmentIndex(timeline, summary);
     const segs = timeline
-      .map((s) => ({ ...s, start: parseDate(s.startTime), end: segEnd(s, now) }))
-      .filter((s) => s.start && s.end);
+      .map((s, i) => ({
+        ...s,
+        start: parseDate(s.startTime),
+        end: parseDate(s.endTime) ?? now,
+        open: i === openIdx,
+      }))
+      .filter((s) => s.start && s.end && s.end >= s.start);
     if (!segs.length) return null;
 
-    const first = segs[0].start;
-    const last = segs[segs.length - 1].end;
-    const axisStart = startOfHour(first);
-    let axisEnd = startOfHour(last);
-    if (axisEnd <= last) axisEnd = addHours(axisEnd, 1);
-    const span = axisEnd - axisStart;
-    const hours = Math.round(span / 3_600_000);
-    const step = hours > 12 ? 2 : 1;
+    const dayStart = segs[0].start;
+    const dayEnd = segs[segs.length - 1].end;
+    const span = Math.max(dayEnd - dayStart, 60_000);
+    const pct = (d) => ((d - dayStart) / span) * 100;
 
-    const pct = (d) => ((d - axisStart) / span) * 100;
+    const hours = span / 3_600_000;
+    const step = hours > 10 ? 2 : 1;
     const ticks = [];
-    for (let i = 0; i <= hours; i += step) ticks.push(addHours(axisStart, i));
+    for (
+      let t = addHours(startOfHour(dayStart), 1);
+      t < dayEnd;
+      t = addHours(t, step)
+    ) {
+      const p = pct(t);
+      if (p > 5 && p < 95) ticks.push({ at: t, p });
+    }
 
-    const markers = [];
-    segs.forEach((s, i) => {
-      if (s.type !== 'WORKING') return;
-      markers.push({ kind: 'in', at: s.start, key: `in-${i}` });
-      if (s.endTime) markers.push({ kind: 'out', at: s.end, key: `out-${i}` });
+    const placed = segs.map((s) => {
+      const left = pct(s.start);
+      return { ...s, left, width: Math.max(pct(s.end) - left, 0.6) };
     });
 
-    return { segs, ticks, pct, markers, now, axisStart, axisEnd };
-  }, [timeline]);
+    const totals = segs.reduce(
+      (acc, s) => {
+        const secs = Number(s.durationSeconds) || (s.end - s.start) / 1000;
+        acc[s.type === "WORKING" ? "work" : "break"] += secs;
+        return acc;
+      },
+      { work: 0, break: 0 },
+    );
+
+    const lastOpen = placed[placed.length - 1]?.open;
+    return { placed, ticks, dayStart, dayEnd, totals, lastOpen };
+  }, [timeline, summary]);
 
   if (!model) return null;
-  const { segs, ticks, pct, markers, now, axisEnd } = model;
-  const active = hovered != null ? segs[hovered] : null;
+  const { placed, ticks, dayStart, dayEnd, totals, lastOpen } = model;
+  const active = hovered != null ? placed[hovered] : null;
+  const endKind = lastOpen ? openKind(summary) : "finished";
 
   return (
-    <div>
-      <div className={cn('mb-2 flex min-h-5 items-center justify-between gap-3 text-xs', compact && 'hidden')}>
-        <div className="flex gap-4 text-ink-muted">
-          <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-brand-600" aria-hidden="true" /> Working
+    <div className="select-none">
+      {/* Legend with totals */}
+      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <span className="flex items-center gap-2">
+          <span className="size-3 rounded bg-emerald-600" aria-hidden="true" />
+          <span className="text-ink-muted">Working</span>
+          <span className="tabular font-semibold text-ink">
+            {formatDurationShort(totals.work)}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm bg-zinc-400 dark:bg-zinc-600" aria-hidden="true" /> Break
+        </span>
+        <span className="flex items-center gap-2">
+          <span
+            className="size-3 rounded bg-red-500 bg-[repeating-linear-gradient(135deg,transparent_0_3px,rgb(255_255_255/0.25)_3px_5px)]"
+            aria-hidden="true"
+          />
+          <span className="text-ink-muted">Break</span>
+          <span className="tabular font-semibold text-ink">
+            {formatDurationShort(totals.break)}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-series-in" aria-hidden="true" /> Check-in
+        </span>
+      </div>
+
+      {/* Start / end labels */}
+      <div className="mb-2 flex items-end justify-between gap-4 text-xs">
+        <span className="flex items-center gap-1.5">
+          <span className="grid size-5 place-items-center rounded-full bg-series-in/15 text-series-in">
+            <LogIn className="size-3" aria-hidden="true" />
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-series-out" aria-hidden="true" /> Check-out
+          <span className="text-ink-muted">Start</span>
+          <span className="tabular font-semibold text-ink">
+            {formatTime(dayStart)}
           </span>
-        </div>
-        {active && (
-          <p className="tabular text-ink">
-            <span className="font-medium">{active.type === 'WORKING' ? 'Working' : 'Break'}</span>
-            <span className="text-ink-muted">
-              {' '}
-              · {formatTime(active.start)} – {active.endTime ? formatTime(active.end) : 'now'} ·{' '}
+        </span>
+
+        {endKind === "working" && (
+          <span className="flex items-center gap-1.5">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
             </span>
-            <span className="font-mono">{formatDurationShort(active.durationSeconds)}</span>
-          </p>
+            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+              Still checked in
+            </span>
+            <span className="tabular text-ink-muted">
+              · now {formatTime(dayEnd)}
+            </span>
+          </span>
+        )}
+        {endKind === "missing" && (
+          <span className="flex items-center gap-1.5">
+            <TriangleAlert
+              className="size-3.5 text-amber-500"
+              aria-hidden="true"
+            />
+            <span className="font-semibold text-amber-700 dark:text-amber-400">
+              No check-out recorded
+            </span>
+          </span>
+        )}
+        {endKind === "finished" && (
+          <span className="flex items-center gap-1.5">
+            <span className="tabular font-semibold text-ink">
+              {formatTime(dayEnd)}
+            </span>
+            <span className="text-ink-muted">Finish</span>
+            <span className="grid size-5 place-items-center rounded-full bg-series-out/15 text-series-out">
+              <LogOut className="size-3" aria-hidden="true" />
+            </span>
+          </span>
         )}
       </div>
 
+      {/* Bar */}
       <div className="relative">
-        {/* Track */}
+        <AnimatePresence>
+          {active && (
+            <motion.div
+              key={hovered}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.12 }}
+              className="pointer-events-none absolute bottom-full z-10 mb-2 -translate-x-1/2"
+              style={{
+                left: `${clamp(active.left + active.width / 2, 10, 90)}%`,
+              }}
+            >
+              <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs whitespace-nowrap shadow-xl">
+                <p className="flex items-center gap-1.5 font-semibold text-ink">
+                  {active.type === "WORKING" ? (
+                    <Briefcase
+                      className="size-3.5 text-emerald-600"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Coffee
+                      className="size-3.5 text-red-500"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {active.type === "WORKING" ? "Working" : "Break"}
+                  <span className="tabular font-normal text-ink-muted">
+                    · {formatDurationShort(active.durationSeconds)}
+                    {active.open && (endKind === "working" ? " so far" : "")}
+                  </span>
+                </p>
+                <p className="tabular mt-0.5 text-ink-muted">
+                  {formatTime(active.start)} →{" "}
+                  {active.open
+                    ? endKind === "working"
+                      ? "still checked in"
+                      : "no check-out"
+                    : formatTime(active.end)}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <div
-          className="relative h-12 overflow-hidden rounded-xl bg-surface-2"
-          role="img"
-          aria-label={`Timeline from ${formatTime(segs[0].start)} to ${formatTime(segs[segs.length - 1].end)}`}
+          ref={barRef}
+          className="relative h-14"
+          role="list"
+          aria-label={`Timeline from ${formatTime(dayStart)} to ${lastOpen ? "now" : formatTime(dayEnd)}`}
         >
           {ticks.map((t) => (
-            <span key={+t} className="absolute inset-y-0 w-px bg-line" style={{ left: `${pct(t)}%` }} aria-hidden="true" />
+            <span
+              key={+t.at}
+              className="absolute -inset-y-1 w-px bg-line"
+              style={{ left: `${t.p}%` }}
+              aria-hidden="true"
+            />
           ))}
-          {segs.map((s, i) => {
-            const working = s.type === 'WORKING';
-            const left = pct(s.start);
-            const width = Math.max(pct(s.end) - left, 0.4);
+
+          {placed.map((s, i) => {
+            const working = s.type === "WORKING";
+            const px = (s.width / 100) * barWidth;
+            const label = compactDuration(s.durationSeconds);
+            const textPx = label.length * 7 + 16;
+            const showIcon = !working && px >= 22;
+            const showText = px >= (showIcon ? textPx + 20 : textPx);
             return (
               <motion.button
                 type="button"
+                role="listitem"
                 key={`${s.startTime}-${i}`}
-                initial={{ opacity: 0, scaleY: 0.4 }}
-                animate={{ opacity: 1, scaleY: 1 }}
-                transition={{ delay: i * 0.05, duration: 0.3 }}
+                initial={{ opacity: 0, scaleX: 0.6 }}
+                animate={{ opacity: 1, scaleX: 1 }}
+                transition={{
+                  delay: i * 0.04,
+                  duration: 0.35,
+                  ease: "easeOut",
+                }}
+                style={{
+                  left: `calc(${s.left}% + 1px)`,
+                  width: `calc(${s.width}% - 2px)`,
+                  transformOrigin: "left",
+                }}
                 onMouseEnter={() => setHovered(i)}
                 onMouseLeave={() => setHovered(null)}
                 onFocus={() => setHovered(i)}
                 onBlur={() => setHovered(null)}
-                aria-label={`${working ? 'Working' : 'Break'} ${formatTime(s.start)} to ${s.endTime ? formatTime(s.end) : 'now'}, ${formatDurationShort(s.durationSeconds)}`}
+                aria-label={`${working ? "Working" : "Break"} from ${formatTime(s.start)} to ${s.open ? "now" : formatTime(s.end)}, ${formatDurationShort(s.durationSeconds)}`}
                 className={cn(
-                  'absolute top-1.5 bottom-1.5 rounded-md transition-[filter] focus-visible:ring-2 focus-visible:ring-ink focus-visible:outline-none',
+                  "absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-lg text-xs font-semibold text-white transition-all",
+                  "focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none",
                   working
-                    ? 'bg-brand-600 hover:brightness-110'
-                    : 'bg-zinc-300 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(0_0_0/0.1)_4px_8px)] hover:brightness-95 dark:bg-zinc-700',
-                  hovered === i && 'ring-2 ring-ink/60',
-                  !s.endTime && working && 'animate-pulse',
+                    ? "bg-emerald-600 shadow-sm shadow-emerald-600/30 hover:bg-emerald-500"
+                    : "bg-red-500 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.12)_6px_10px)] shadow-sm shadow-red-500/25 hover:bg-red-400",
+                  hovered != null && hovered !== i && "opacity-60",
+                  s.open && "rounded-r-none",
+                  s.open && working && endKind === "working" && "animate-pulse",
                 )}
-                style={{ left: `${left}%`, width: `${width}%` }}
-              />
+              >
+                {showIcon && (
+                  <Coffee
+                    className={cn("size-3.5 shrink-0", showText && "mr-1")}
+                    aria-hidden="true"
+                  />
+                )}
+                {showText && (
+                  <span className="tabular px-1 whitespace-nowrap">
+                    {label}
+                    {s.open && endKind === "working" ? "+" : ""}
+                  </span>
+                )}
+              </motion.button>
             );
           })}
-          {live && now <= axisEnd && (
-            <span className="absolute inset-y-0 w-0.5 bg-emerald-500" style={{ left: `${pct(now)}%` }} aria-hidden="true" />
+
+          {/* Open end: fading edge instead of a hard check-out edge */}
+          {lastOpen && (
+            <span
+              className={cn(
+                "absolute inset-y-0 right-0 w-1 rounded-r-lg",
+                endKind === "working"
+                  ? "bg-emerald-300 dark:bg-emerald-400"
+                  : "bg-amber-400",
+              )}
+              aria-hidden="true"
+            />
           )}
         </div>
 
-        {/* Check-in / check-out markers */}
-        {!compact && (
-          <div className="relative mt-1 h-3" aria-hidden="true">
-            {markers.map((m) => (
-              <span
-                key={m.key}
-                title={`${m.kind === 'in' ? 'Check-in' : 'Check-out'} · ${formatTime(m.at)}`}
-                className={cn(
-                  'absolute top-0.5 size-2 -translate-x-1/2 rounded-full ring-2 ring-surface',
-                  m.kind === 'in' ? 'bg-series-in' : 'bg-series-out',
-                )}
-                style={{ left: `${pct(m.at)}%` }}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Hour axis */}
-        <div className="relative mt-1 h-4">
-          {ticks.map((t, i) => (
+        <div className="relative mt-2 h-4" aria-hidden="true">
+          {ticks.map((t) => (
             <span
-              key={+t}
-              className={cn(
-                'tabular absolute top-0 font-mono text-[10px] text-ink-faint',
-                i === 0 ? 'translate-x-0' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2',
-              )}
-              style={{ left: `${pct(t)}%` }}
+              key={+t.at}
+              className="tabular absolute -translate-x-1/2 text-[11px] font-medium whitespace-nowrap text-ink-faint"
+              style={{ left: `${t.p}%` }}
             >
-              {formatDate(t, 'HH:mm')}
+              {formatDate(t.at, "h a")}
             </span>
           ))}
         </div>

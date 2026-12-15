@@ -3,8 +3,18 @@
  * (plain arrays, Spring Data Page objects, or { success, data, message } wrappers).
  */
 
+/**
+ * Backend envelope (confirmed): { success, message, data, timestamp }.
+ * Returns `data`; a 200 response with success:false is turned into a rejected promise
+ * so React Query / mutations show the backend's message instead of rendering bad data.
+ */
 export const unwrap = (response) => {
   const body = response?.data;
+  if (body && typeof body === 'object' && !Array.isArray(body) && 'success' in body && body.success === false) {
+    const err = new Error(body.message || 'Request failed');
+    err.response = { status: response?.status, data: body };
+    throw err;
+  }
   if (
     body &&
     typeof body === 'object' &&
@@ -69,6 +79,32 @@ export const paginate = (items, page, size) => ({
 });
 
 export const asList = (data) => findList(data) ?? [];
+
+/** A single-object response (e.g. lookup by code) as a one-item list */
+export const asListOrOne = (data) => {
+  const list = findList(data);
+  if (list) return list;
+  return data && typeof data === 'object' ? [data] : [];
+};
+
+/**
+ * Loads every page of a list endpoint.
+ * fetcher(params) must resolve to the unwrapped data (array or Page object).
+ * Page size stays at 100 so a backend max-page-size limit is never hit; stops after maxPages.
+ */
+export const fetchAllPages = async (fetcher, params = {}, { size = 100, maxPages = 30 } = {}) => {
+  const first = await fetcher({ ...params, page: 0, size });
+  const firstPage = toPage(first, { page: 0, size });
+  if (!firstPage.serverPaged || firstPage.totalPages <= 1) return firstPage.items;
+
+  const pages = Math.min(firstPage.totalPages, maxPages);
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => fetcher({ ...params, page: i + 1, size }).then((d) => asList(d))),
+  );
+  return [...firstPage.items, ...rest.flat()];
+};
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const getErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
   const data = error?.response?.data;

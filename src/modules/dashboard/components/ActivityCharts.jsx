@@ -177,14 +177,19 @@ export function RecentActivity({ records, loading }) {
           ))
         ) : latest.length ? (
           latest.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <PersonCell name={employeeName(r)} sub={employeeCode(r)} />
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <EnumBadge map={ATTENDANCE_TYPE} value={r.attendanceType} />
-                <span className="tabular text-xs text-ink-faint">{formatTime(attendanceTimeOf(r))}</span>
-              </div>
+            <li key={r.id}>
+              <Link
+                to={`/attendance?record=${r.id}`}
+                className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2/70 focus-visible:bg-surface-2 focus-visible:outline-none"
+              >
+                <div className="min-w-0 flex-1">
+                  <PersonCell name={employeeName(r)} sub={employeeCode(r)} />
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <EnumBadge map={ATTENDANCE_TYPE} value={r.attendanceType} />
+                  <span className="tabular text-xs text-ink-faint">{formatTime(attendanceTimeOf(r))}</span>
+                </div>
+              </Link>
             </li>
           ))
         ) : (

@@ -10,7 +10,7 @@ import { PersonCell } from '@/shared/ui/Avatar';
 import { EmptyState } from '@/shared/ui/Feedback';
 import { DataTable, Pagination } from '@/shared/tables/DataTable';
 import { SearchInput } from '@/shared/forms/Fields';
-import { asList, paginate } from '@/shared/api/apiUtils';
+import { fetchAllPages, paginate } from '@/shared/api/apiUtils';
 import { PAGE_SIZE, USER_ROLES } from '@/shared/utils/enums';
 import { formatDate, humanize } from '@/shared/utils/format';
 import { usersApi } from '../api/usersApi';
@@ -24,7 +24,7 @@ export default function UsersPage() {
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
 
-  const { data = [], isLoading, error, refetch } = useQuery({ queryKey: ['users'], queryFn: usersApi.list, select: asList });
+  const { data = [], isLoading, error, refetch } = useQuery({ queryKey: ['users'], queryFn: () => fetchAllPages(usersApi.list) });
 
   const counts = useMemo(
     () => Object.fromEntries([['ALL', data.length], ...USER_ROLES.map((r) => [r, data.filter((u) => u.role === r).length])]),
