@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { useTheme } from '@/shared/theme/ThemeContext';
 import { authApi } from '@/modules/auth/api/authApi';
@@ -34,7 +34,7 @@ function HealthIndicator() {
   );
 }
 
-export function Topbar({ onMenu }) {
+export function Topbar({ onMenu, collapsed, onToggleSidebar }) {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
 
@@ -47,6 +47,18 @@ export function Topbar({ onMenu }) {
         aria-label="Open menu"
       >
         <Menu className="size-5" />
+      </button>
+
+      {/* Desktop: collapse / expand the sidebar (also Ctrl/⌘ + B) */}
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        className="hidden rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink lg:inline-flex"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!collapsed}
+        title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl/⌘ + B)`}
+      >
+        {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
       </button>
 
       <div className="ml-auto flex items-center gap-2">

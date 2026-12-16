@@ -9,9 +9,9 @@ import { formatDate, formatDuration, formatNumber, formatTime } from '@/shared/u
 import { useEmployeeActivity } from '@/modules/attendance/hooks/useEmployeeActivity';
 
 const VIEWS = [
-  { key: 'weekly', label: 'Weekly', weeks: 12, hint: 'Last 12 weeks', cellMax: 30 },
-  { key: 'monthly', label: 'Monthly', weeks: 26, hint: 'Last 6 months', cellMax: 22 },
-  { key: 'yearly', label: 'Yearly', weeks: 53, hint: 'Last 12 months', cellMax: 16 },
+  { key: 'weekly', label: 'Weekly', weeks: 12, hint: 'Last 12 weeks', cellMax: 40 },
+  { key: 'monthly', label: 'Monthly', weeks: 26, hint: 'Last 6 months', cellMax: 30 },
+  { key: 'yearly', label: 'Yearly', weeks: 53, hint: 'Last 12 months', cellMax: 22 },
 ];
 
 /** Hours worked → shade 0–4 (single hue, light → dark) */
