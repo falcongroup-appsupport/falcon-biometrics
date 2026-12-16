@@ -6,11 +6,24 @@ import { cn } from '@/shared/utils/cn';
 
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
 
+/**
+ * Stack of open dialogs, so a dialog opened on top of another (e.g. a photo over the record panel)
+ * closes on its own with Escape, and page scroll stays locked until the last one closes.
+ */
+const dialogStack = [];
+
 function useDialogBehaviour(open, onClose, panelRef) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return undefined;
+    const token = {};
+    dialogStack.push(token);
     const previous = document.activeElement;
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    const onKey = (e) => {
+      if (e.key === 'Escape' && dialogStack[dialogStack.length - 1] === token) onCloseRef.current?.();
+    };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     const t = setTimeout(() => {
@@ -20,10 +33,11 @@ function useDialogBehaviour(open, onClose, panelRef) {
     return () => {
       clearTimeout(t);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      dialogStack.splice(dialogStack.indexOf(token), 1);
+      if (!dialogStack.length) document.body.style.overflow = '';
       previous?.focus?.();
     };
-  }, [open, onClose, panelRef]);
+  }, [open, panelRef]);
 }
 
 export function Modal({ open, onClose, title, description, size = 'md', children, footer }) {

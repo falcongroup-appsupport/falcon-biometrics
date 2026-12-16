@@ -17,7 +17,7 @@ import { todayISO, currentMonthISO } from '@/shared/utils/format';
 const EMPLOYEE_FIELDS = ['id', 'employeeCode', 'fullName', 'registrationStatus'];
 const COMPANY_FIELDS = ['id', 'companyCode', 'companyName'];
 const DEPARTMENT_FIELDS = ['id', 'departmentName', 'companyId'];
-const RECORD_FIELDS = ['id', 'employeeId', 'employeeCode', 'employeeName', 'attendanceType', 'attendanceSource', 'recordStatus', 'attendanceTime'];
+const RECORD_FIELDS = ['id', 'employeeId', 'employeeCode', 'employeeName', 'attendanceType', 'attendanceSource', 'recordStatus', 'attendanceTime', 'imageAvailable'];
 // firstCheckIn / lastCheckOut may be absent on a day with no attendance, so they aren't required
 const DAILY_FIELDS = ['totalWorkingSeconds', 'totalBreakSeconds', 'totalElapsedSeconds', 'totalCheckIns', 'totalCheckOuts', 'timeline'];
 
@@ -84,6 +84,8 @@ export const API_CHECKS = [
   // 10 · Records
   { section: '10 · Attendance records', name: 'Records (paged)', method: 'GET', path: '/api/attendance/records', params: { page: 0, size: 5, sortBy: 'attendanceTime', sortDirection: 'DESC' }, kind: 'read', expect: RECORD_FIELDS, captures: { recordId: 'id' }, usedIn: 'Attendance records page, dashboard' },
   { section: '10 · Attendance records', name: 'Record by ID', method: 'GET', path: (c) => `/api/attendance/records/${id('recordId')(c)}`, kind: 'read', expect: RECORD_FIELDS, usedIn: 'Record detail panel, ?record= links' },
+  { section: '10 · Attendance records', name: 'Capture photo status', method: 'GET', path: (c) => `/api/attendance/records/${id('recordId')(c)}/image/status`, kind: 'read', usedIn: 'Capture photo (when a record has no imageAvailable flag)' },
+  { section: '10 · Attendance records', name: 'Capture photo (JPEG)', method: 'GET', path: (c) => `/api/attendance/records/${id('recordId')(c)}/image`, kind: 'read', binary: true, usedIn: 'Record panel, records table, day page, dashboard activity' },
   { section: '10 · Attendance records', name: 'Filter · company + department', method: 'GET', path: '/api/attendance/records', params: (c) => ({ companyId: id('companyId')(c), departmentId: id('departmentId')(c), size: 5 }), kind: 'read', usedIn: 'Records filters' },
   { section: '10 · Attendance records', name: 'Filter · today', method: 'GET', path: '/api/attendance/records', params: () => ({ fromDate: todayISO(), toDate: todayISO(), size: 5 }), kind: 'read', usedIn: 'Records default view, dashboard' },
   { section: '10 · Attendance records', name: 'Filter · type, source, status', method: 'GET', path: '/api/attendance/records', params: { attendanceType: 'CHECK_IN', attendanceSource: 'MOBILE_FACE', recordStatus: 'VALID', size: 5 }, kind: 'read', usedIn: 'Records filters & tabs' },

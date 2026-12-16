@@ -15,10 +15,11 @@ export function Avatar({ name, className }) {
   );
 }
 
-export function PersonCell({ name, sub }) {
+/** avatar: optional replacement for the initials circle (e.g. an attendance capture photo) */
+export function PersonCell({ name, sub, avatar }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar name={name} />
+      {avatar ?? <Avatar name={name} />}
       <div className="min-w-0">
         <p className="truncate font-medium text-ink">{name || '—'}</p>
         {sub && <p className="truncate font-mono text-xs text-ink-faint">{sub}</p>}

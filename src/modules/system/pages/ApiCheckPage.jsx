@@ -92,8 +92,44 @@ export default function ApiCheckPage() {
       setResults((r) => ({ ...r, [i]: { state: 'running', url } }));
       const started = performance.now();
       try {
-        const res = await api.request({ method: 'GET', url, params, validateStatus: () => true, timeout: 20000 });
+        const res = await api.request({
+          method: 'GET',
+          url,
+          params,
+          validateStatus: () => true,
+          timeout: 20000,
+          ...(check.binary ? { responseType: 'blob', headers: { Accept: 'image/jpeg' } } : {}),
+        });
         const ms = Math.round(performance.now() - started);
+
+        if (check.binary) {
+          const blob = res.data;
+          const isImage = blob?.type?.startsWith('image/');
+          const ok = res.status >= 200 && res.status < 300 && isImage;
+          let message;
+          if (!isImage && blob?.text) {
+            try {
+              message = JSON.parse(await blob.text())?.message;
+            } catch {
+              /* not JSON */
+            }
+          }
+          setResults((r) => ({
+            ...r,
+            [i]: {
+              state: ok ? 'pass' : res.status === 404 ? 'skip' : 'fail',
+              status: res.status,
+              ms,
+              url,
+              params,
+              shape: isImage ? `${blob.type} · ${(blob.size / 1024).toFixed(1)} KB` : 'Not an image',
+              fields: [],
+              note: res.status === 404 ? 'This record has no photo' : undefined,
+              message,
+            },
+          }));
+          continue;
+        }
         const body = res.data;
         const info = describe(body);
         const data = unwrapBody(body);

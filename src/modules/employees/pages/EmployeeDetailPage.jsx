@@ -1,26 +1,50 @@
-import { useState } from 'react';
-import { useParams } from 'react-router';
-import { BadgeCheck, ClipboardList, ClipboardPen, UserRound, XCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { BadgeCheck, CalendarClock, ClipboardPen, XCircle } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
-import { EnumBadge, Badge } from '@/shared/ui/Badge';
-import { Avatar } from '@/shared/ui/Avatar';
 import { ErrorBanner } from '@/shared/ui/Feedback';
 import { Skeleton } from '@/shared/ui/Spinner';
-import { KeyValueGrid, ObjectDetails } from '@/shared/ui/KeyValueGrid';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
-import { REGISTRATION_STATUS } from '@/shared/utils/enums';
-import { formatDateTime } from '@/shared/utils/format';
-import { companyNameOf, departmentNameOf, employeeCode, employeeName } from '@/shared/utils/entity';
+import { todayISO } from '@/shared/utils/format';
+import { employeeName } from '@/shared/utils/entity';
 import { ManualAttendanceModal } from '@/modules/attendance/components/ManualAttendanceModal';
 import { EmployeeAttendanceTabs } from '@/modules/attendance/components/EmployeeAttendanceTabs';
-import { useCancelAttendance } from '@/modules/attendance/hooks/useAttendance';
-import { useApprovalDetails, useEmployee } from '../hooks/useEmployees';
-import { BiometricStatusCard } from '../components/BiometricStatusCard';
+import { useAttendanceHistory, useCancelAttendance, useDailySummary } from '@/modules/attendance/hooks/useAttendance';
+import { useApprovalDetails, useBiometricStatus, useEmployee } from '../hooks/useEmployees';
+import { ApprovalCard, DetailsCard, FaceIdCard, ProfileHero } from '../components/EmployeeProfile';
+import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { ApproveEmployeeModal, RejectEmployeeDialog, ResetBiometricsDialog } from '../components/EmployeeActionModals';
+
+function PageSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+        <Skeleton className="h-32 rounded-none" />
+        <div className="space-y-4 p-6">
+          <div className="flex items-end gap-5">
+            <Skeleton className="relative z-10 -mt-16 size-24 rounded-2xl ring-4 ring-surface" />
+            <div className="flex-1 space-y-2 pb-1">
+              <Skeleton className="h-7 w-56" />
+              <Skeleton className="h-4 w-80" />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[74px] rounded-2xl" />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <Skeleton className="h-96 rounded-2xl" />
+        <Skeleton className="h-96 rounded-2xl" />
+      </div>
+    </div>
+  );
+}
 
 export default function EmployeeDetailPage() {
   const { id } = useParams();
@@ -28,11 +52,20 @@ export default function EmployeeDetailPage() {
   const { data: employee, isLoading, error, refetch } = useEmployee(id);
   const isReviewed = employee && employee.registrationStatus !== 'PENDING_APPROVAL';
   const approval = useApprovalDetails(id, !!isReviewed);
+  const biometrics = useBiometricStatus(id);
+  const today = useDailySummary(id, todayISO());
+  const history = useAttendanceHistory(id, 0);
   const cancelMutation = useCancelAttendance();
 
   const [modal, setModal] = useState(null); // 'approve' | 'reject' | 'reset' | 'manual'
   const [cancelTarget, setCancelTarget] = useState(null);
   const close = () => setModal(null);
+
+  // Latest capture photo becomes the profile picture
+  const latestRecord = useMemo(() => {
+    const items = history.data?.items ?? [];
+    return items.find((r) => r.imageAvailable === true) ?? items.find((r) => r.imageAvailable === undefined) ?? null;
+  }, [history.data]);
 
   if (error) {
     return (
@@ -43,117 +76,77 @@ export default function EmployeeDetailPage() {
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-16 w-80" />
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <PageSkeleton />;
 
   const pending = employee.registrationStatus === 'PENDING_APPROVAL';
   const approved = employee.registrationStatus === 'APPROVED';
+  const canReview = can(user, 'approvals');
+  const todayHref = `/employees/${id}/day?date=${todayISO()}`;
+
+  const actions = (
+    <>
+      {pending && canReview && (
+        <>
+          <Button variant="secondary" icon={XCircle} onClick={() => setModal('reject')}>
+            Reject
+          </Button>
+          <Button variant="success" icon={BadgeCheck} onClick={() => setModal('approve')}>
+            Approve
+          </Button>
+        </>
+      )}
+      {approved && (
+        <Link
+          to={todayHref}
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
+        >
+          <CalendarClock className="size-4" aria-hidden="true" />
+          Today’s attendance
+        </Link>
+      )}
+      {approved && can(user, 'manualAttendance') && (
+        <Button icon={ClipboardPen} onClick={() => setModal('manual')}>
+          Manual entry
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <>
-      <PageHeader
-        backTo="/employees"
-        backLabel="Employees"
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            <Avatar name={employeeName(employee)} className="size-10 text-sm" />
-            {employeeName(employee)}
-            <EnumBadge map={REGISTRATION_STATUS} value={employee.registrationStatus} />
-          </span>
-        }
-        description={[employeeCode(employee), employee.designation].filter(Boolean).join(' · ')}
-        actions={
-          <>
-            {pending && (
-              <>
-                <Button variant="secondary" icon={XCircle} onClick={() => setModal('reject')}>
-                  Reject
-                </Button>
-                <Button variant="success" icon={BadgeCheck} onClick={() => setModal('approve')}>
-                  Approve
-                </Button>
-              </>
-            )}
-            {approved && can(user, 'manualAttendance') && (
-              <Button icon={ClipboardPen} onClick={() => setModal('manual')}>
-                Manual attendance
-              </Button>
-            )}
-          </>
-        }
+      <ProfileHero
+        employee={employee}
+        latestRecord={latestRecord}
+        today={today.data}
+        todayLoading={today.isLoading}
+        biometrics={biometrics}
+        actions={actions}
+        todayHref={todayHref}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card>
-          <CardHeader title="Profile" icon={UserRound} />
-          <CardBody>
-            <KeyValueGrid
-              rows={[
-                { label: 'Employee code', value: <span className="font-mono text-xs">{employeeCode(employee) || '—'}</span> },
-                { label: 'Employee ID', value: employee.id },
-                { label: 'Company', value: companyNameOf(employee) || '—' },
-                { label: 'Department', value: departmentNameOf(employee) || '—' },
-                { label: 'Designation', value: employee.designation || '—' },
-                {
-                  label: 'Attendance',
-                  value: (
-                    <Badge tone={employee.attendanceEnabled ? 'success' : 'neutral'} dot>
-                      {employee.attendanceEnabled ? 'Enabled' : 'Disabled'}
-                    </Badge>
-                  ),
-                },
-                { label: 'Registered', value: formatDateTime(employee.createdAt ?? employee.registeredAt) },
-                {
-                  label: 'Registration ID',
-                  value: employee.registrationId ? <span className="font-mono text-[11px] break-all">{employee.registrationId}</span> : '—',
-                },
-              ]}
-            />
-          </CardBody>
-        </Card>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <aside className="space-y-6">
+          <DetailsCard employee={employee} />
+          <FaceIdCard biometrics={biometrics} canReset={can(user, 'resetBiometrics')} onReset={() => setModal('reset')} />
+          <ApprovalCard
+            employee={employee}
+            approval={approval}
+            canReview={canReview}
+            onApprove={() => setModal('approve')}
+            onReject={() => setModal('reject')}
+          />
+        </aside>
 
-        <BiometricStatusCard employeeId={id} canReset={can(user, 'resetBiometrics')} onReset={() => setModal('reset')} />
-
-        <Card>
-          <CardHeader title="Approval details" icon={ClipboardList} />
-          <CardBody>
-            {pending ? (
-              <p className="text-sm text-ink-muted">This employee is waiting for HR approval.</p>
-            ) : approval.isLoading ? (
-              <Skeleton className="h-40 w-full" />
-            ) : approval.error ? (
-              <KeyValueGrid
-                columns={1}
-                rows={[
-                  { label: 'Remarks', value: employee.remarks || '—' },
-                  ...(employee.rejectionReason ? [{ label: 'Rejection reason', value: employee.rejectionReason }] : []),
-                ]}
-              />
-            ) : (
-              <ObjectDetails data={approval.data} exclude={['id', 'employeeId']} columns={1} />
-            )}
-          </CardBody>
-        </Card>
-      </div>
-
-      <div className="mt-6">
-        <EmployeeAttendanceTabs
-          employeeId={id}
-          canCancel={can(user, 'cancelAttendance')}
-          onCancelRecord={setCancelTarget}
-          dayHref={(date) => `/employees/${id}/day?date=${date}`}
-          name={employeeName(employee)}
-        />
+        <section className="min-w-0 space-y-6">
+          <ActivityHeatmap employee={employee} />
+          <EmployeeAttendanceTabs
+            employeeId={id}
+            canCancel={can(user, 'cancelAttendance')}
+            onCancelRecord={setCancelTarget}
+            dayHref={(date) => `/employees/${id}/day?date=${date}`}
+            name={employeeName(employee)}
+          />
+        </section>
       </div>
 
       <ApproveEmployeeModal employee={modal === 'approve' ? employee : null} onClose={close} />

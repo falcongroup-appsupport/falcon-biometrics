@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { addDays, format, parseISO } from 'date-fns';
 import {
   Ban,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
   ClipboardPen,
   Crosshair,
   ListOrdered,
@@ -17,7 +14,7 @@ import { Button } from '@/shared/ui/Button';
 import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
 import { EmptyState, ErrorBanner } from '@/shared/ui/Feedback';
 import { Skeleton } from '@/shared/ui/Spinner';
-import { Input } from '@/shared/forms/Fields';
+import { DateNavigator } from '@/shared/forms/DateNavigator';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
 import { formatDate, formatTime, todayISO } from '@/shared/utils/format';
@@ -30,27 +27,6 @@ import { AttendanceDetailDrawer } from '../components/AttendanceDetailDrawer';
 import { ManualAttendanceModal } from '../components/ManualAttendanceModal';
 import { formatSimilarity } from '../components/attendanceColumns';
 import { DayStory, DaySummaryHero, InfoChip, dayStatus } from '../components/DaySummary';
-
-function DateNavigator({ date, onChange }) {
-  const today = todayISO();
-  const shift = (n) => onChange(format(addDays(parseISO(date), n), 'yyyy-MM-dd'));
-  return (
-    <div className="flex items-center gap-1.5">
-      <Button size="icon" variant="secondary" aria-label="Previous day" onClick={() => shift(-1)}>
-        <ChevronLeft className="size-4" />
-      </Button>
-      <Input type="date" aria-label="Date" value={date} max={today} onChange={(e) => e.target.value && onChange(e.target.value)} wrapperClassName="w-40" />
-      <Button size="icon" variant="secondary" aria-label="Next day" disabled={date >= today} onClick={() => shift(1)}>
-        <ChevronRight className="size-4" />
-      </Button>
-      {date !== today && (
-        <Button variant="ghost" size="sm" onClick={() => onChange(today)}>
-          Today
-        </Button>
-      )}
-    </div>
-  );
-}
 
 export default function EmployeeDayPage() {
   const { id } = useParams();

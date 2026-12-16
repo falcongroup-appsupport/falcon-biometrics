@@ -11,6 +11,7 @@ import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE } from '@/shared/utils/enums';
 import { formatNumber, formatTime } from '@/shared/utils/format';
 import { attendanceTimeOf, employeeCode, employeeName } from '@/shared/utils/entity';
 import { ChartTooltip } from './ChartTooltip';
+import { AttendancePhoto } from '@/modules/attendance/components/AttendancePhoto';
 
 const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`;
 
@@ -133,7 +134,7 @@ export function SourceBreakdown({ records, loading }) {
 
   return (
     <Card>
-      <CardHeader title="Attendance source" description="How today's records were captured" />
+      <CardHeader title="Attendance source" description="How the day's records were captured" />
       <CardBody className="space-y-4">
         {loading
           ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)
@@ -156,8 +157,8 @@ export function SourceBreakdown({ records, loading }) {
   );
 }
 
-export function RecentActivity({ records, loading }) {
-  const latest = records.slice(0, 8);
+export function RecentActivity({ records, loading, limit = 8 }) {
+  const latest = records.slice(0, limit);
   return (
     <Card className="flex flex-col">
       <CardHeader
@@ -183,7 +184,11 @@ export function RecentActivity({ records, loading }) {
                 className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2/70 focus-visible:bg-surface-2 focus-visible:outline-none"
               >
                 <div className="min-w-0 flex-1">
-                  <PersonCell name={employeeName(r)} sub={employeeCode(r)} />
+                  <PersonCell
+                    name={employeeName(r)}
+                    sub={employeeCode(r)}
+                    avatar={<AttendancePhoto record={r} interactive={false} />}
+                  />
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <EnumBadge map={ATTENDANCE_TYPE} value={r.attendanceType} />

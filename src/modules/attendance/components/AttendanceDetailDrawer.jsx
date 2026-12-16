@@ -6,7 +6,6 @@ import { Drawer } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { EnumBadge } from '@/shared/ui/Badge';
 import { KeyValueGrid } from '@/shared/ui/KeyValueGrid';
-import { PersonCell } from '@/shared/ui/Avatar';
 import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, RECORD_STATUS } from '@/shared/utils/enums';
 import { formatDate, formatDateTime, humanize } from '@/shared/utils/format';
 import {
@@ -19,7 +18,8 @@ import {
 } from '@/shared/utils/entity';
 import { Skeleton } from '@/shared/ui/Spinner';
 import { ErrorBanner } from '@/shared/ui/Feedback';
-import { formatSimilarity } from './attendanceColumns';
+import { formatSimilarity } from '@/shared/utils/format';
+import { AttendancePhoto, PhotoMeta } from './AttendancePhoto';
 import { AttendanceMap, toMapPoints } from './AttendanceMap';
 import { useAttendanceRecord } from '../hooks/useAttendance';
 
@@ -76,24 +76,37 @@ export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecor
       {!record && fresh.error && <ErrorBanner error={fresh.error} onRetry={fresh.refetch} title="Could not load this record" />}
       {record && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between gap-3">
-            <PersonCell name={employeeName(record)} sub={employeeCode(record)} />
-            {dayHref && (
-              <Link
-                to={dayHref}
-                onClick={onClose}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand-600/50 hover:text-brand-600"
-              >
-                <CalendarClock className="size-3.5" aria-hidden="true" />
-                View full day
-              </Link>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <EnumBadge map={ATTENDANCE_TYPE} value={record.attendanceType} />
-            <EnumBadge map={ATTENDANCE_SOURCE} value={record.attendanceSource} dot={false} />
-            <EnumBadge map={RECORD_STATUS} value={record.recordStatus} />
+          {/* Capture photo + who / what */}
+          <div className="flex gap-4">
+            <AttendancePhoto record={record} variant="card" className="w-36" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-base font-semibold text-ink">{employeeName(record) || '—'}</p>
+              <p className="font-mono text-xs text-ink-faint">{employeeCode(record)}</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <EnumBadge map={ATTENDANCE_TYPE} value={record.attendanceType} />
+                <EnumBadge map={ATTENDANCE_SOURCE} value={record.attendanceSource} dot={false} />
+                <EnumBadge map={RECORD_STATUS} value={record.recordStatus} />
+              </div>
+              {record.faceSimilarity != null && (
+                <p className="mt-3 text-sm text-ink-muted">
+                  <span className="tabular font-display text-lg font-semibold text-ink">{formatSimilarity(record.faceSimilarity)}</span> face match
+                  {record.matchedPose && <span className="text-ink-faint"> · {humanize(record.matchedPose)}</span>}
+                </p>
+              )}
+              <div className="mt-1">
+                <PhotoMeta record={record} />
+              </div>
+              {dayHref && (
+                <Link
+                  to={dayHref}
+                  onClick={onClose}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brand-600/50 hover:text-brand-600"
+                >
+                  <CalendarClock className="size-3.5" aria-hidden="true" />
+                  View full day
+                </Link>
+              )}
+            </div>
           </div>
 
           {loc?.isMocked && (

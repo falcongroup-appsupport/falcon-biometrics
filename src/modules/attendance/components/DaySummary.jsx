@@ -3,8 +3,9 @@ import { Briefcase, CheckCircle2, Coffee, Flag, LogIn, LogOut, MapPin, ScanFace,
 import { cn } from '@/shared/utils/cn';
 import { formatDurationShort, formatHours, formatTime } from '@/shared/utils/format';
 import { attendanceTimeOf, locationOf } from '@/shared/utils/entity';
-import { formatSimilarity } from './attendanceColumns';
+import { formatSimilarity } from '@/shared/utils/format';
 import { openKind, openSegmentIndex } from '../utils/timeline';
+import { AttendancePhoto } from './AttendancePhoto';
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -167,9 +168,11 @@ export function DaySummaryHero({ summary: s = {}, name, extras, sessionsCount })
 
   const detail = `Worked ${worked} across ${plural(sessions, 'session')}${breaks ? `, with ${plural(breaks, 'break')} totalling ${breakTime}` : ' with no breaks'}.`;
 
+  // Container queries: lays out by the space it's given (full day page vs. narrower employee tab)
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:items-center">
-      <div className="flex justify-center md:block">
+    <div className="@container">
+    <div className="flex flex-col gap-6 @xl:flex-row @xl:items-center">
+      <div className="flex justify-center @xl:block">
         <SummaryRing working={s.totalWorkingSeconds} breaks={s.totalBreakSeconds} center={worked} sub={`worked · ${workPct}% of day`} />
       </div>
 
@@ -178,7 +181,7 @@ export function DaySummaryHero({ summary: s = {}, name, extras, sessionsCount })
         <p className="mt-3 font-display text-lg leading-snug font-semibold text-ink text-balance">{headline}</p>
         <p className="mt-1 text-sm text-ink-muted">{detail}</p>
 
-        <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-2.5 @4xl:grid-cols-4">
           <Metric swatch="bg-emerald-600" label="Worked" value={worked} hint={`${workPct}% of the day`} />
           <Metric swatch="bg-red-500" label="Breaks" value={breakTime} hint={breaks ? plural(breaks, 'break') : 'No breaks'} />
           <Metric icon={TimerReset} label="Total time" value={elapsed} hint="Start to finish" />
@@ -207,6 +210,7 @@ export function DaySummaryHero({ summary: s = {}, name, extras, sessionsCount })
           {extras}
         </div>
       </div>
+    </div>
     </div>
   );
 }
@@ -395,6 +399,11 @@ export function DayStory({ timeline, records, summary, pointNumbers = {}, select
                 </div>
               )}
             </Row>
+            {r && (
+              <div className="shrink-0 pt-2">
+                <AttendancePhoto record={r} className="size-10" />
+              </div>
+            )}
           </li>
         );
       })}

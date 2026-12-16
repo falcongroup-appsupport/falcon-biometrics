@@ -92,3 +92,6 @@ export const displayValue = (key, value) => {
   if (/^[A-Z][A-Z_]+$/.test(str)) return humanize(str);
   return str;
 };
+
+/** 0.8552 → "85.5%" (face similarity scores) */
+export const formatSimilarity = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : `${(Number(v) * 100).toFixed(1)}%`);

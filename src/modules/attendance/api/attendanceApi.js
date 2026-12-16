@@ -15,5 +15,34 @@ export const attendanceApi = {
   monthlySummary: (employeeId, month) =>
     api.get(`/api/attendance/employees/${employeeId}/monthly-summary`, { params: { month } }).then(unwrap),
 
+  /** GET /records/{id}/image/status — whether a capture photo exists (HR only) */
+  imageStatus: (id) => api.get(`/api/attendance/records/${id}/image/status`).then(unwrap),
+
+  /**
+   * GET /records/{id}/image — the capture photo as a Blob (JPEG, ≤ 20 KB, 512×512; HR only).
+   * Needs the Bearer token, so it's fetched through axios rather than an <img src>.
+   * `path` is the record's imageUrl when the API provides one.
+   */
+  image: async (id, path) => {
+    const res = await api.get(path || `/api/attendance/records/${id}/image`, {
+      responseType: 'blob',
+      headers: { Accept: 'image/jpeg' },
+    });
+    const blob = res.data;
+    // A JSON body here means the server sent an error envelope instead of an image
+    if (!blob?.type?.startsWith('image/')) {
+      let message = 'Photo is not available';
+      try {
+        message = JSON.parse(await blob.text())?.message || message;
+      } catch {
+        /* not JSON */
+      }
+      const err = new Error(message);
+      err.response = { status: 404, data: { message } };
+      throw err;
+    }
+    return blob;
+  },
+
   dashboard: (params) => api.get('/api/attendance/dashboard', { params: cleanParams(params) }).then(unwrap),
 };

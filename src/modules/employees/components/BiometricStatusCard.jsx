@@ -77,7 +77,7 @@ export function migrationState(status) {
   return null;
 }
 
-function MigrationNotice({ status, canReset, onReset }) {
+export function MigrationNotice({ status, canReset, onReset }) {
   const state = migrationState(status);
   if (!state) return null;
   if (state === 'legacy') {

@@ -9,6 +9,8 @@ const { ADMIN, HR, EMPLOYEE } = ROLES;
 export const ACCESS = {
   dashboard: [ADMIN, HR],
   attendance: [ADMIN, HR],
+  // Capture photos — the API spec says HR only; ADMIN is kept here and a 403 is shown as "HR only"
+  attendanceImage: [ADMIN, HR],
   manualAttendance: [ADMIN, HR],
   cancelAttendance: [ADMIN, HR],
   employees: [ADMIN, HR],

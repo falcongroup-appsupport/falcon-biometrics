@@ -8,7 +8,7 @@ import { useAttendanceHistory } from '../hooks/useAttendance';
 import { DailySummaryPanel } from './DailySummaryPanel';
 import { MonthlySummaryPanel } from './MonthlySummaryPanel';
 import { AttendanceDetailDrawer } from './AttendanceDetailDrawer';
-import { faceMatchColumn, locationColumn, sourceColumn, statusColumn, timeColumn, typeColumn } from './attendanceColumns';
+import { faceMatchColumn, locationColumn, photoColumn, sourceColumn, statusColumn, timeColumn, typeColumn } from './attendanceColumns';
 
 const TABS = [
   { value: 'daily', label: 'Daily summary' },
@@ -24,7 +24,7 @@ function HistoryTable({ employeeId, canCancel, onCancelRecord }) {
   return (
     <>
       <DataTable
-        columns={[timeColumn, typeColumn, sourceColumn, faceMatchColumn, locationColumn, statusColumn].map((c) => ({ ...c, sortable: false }))}
+        columns={[photoColumn, timeColumn, typeColumn, sourceColumn, faceMatchColumn, locationColumn, statusColumn].map((c) => ({ ...c, sortable: false }))}
         rows={data?.items ?? []}
         loading={isLoading}
         error={error}

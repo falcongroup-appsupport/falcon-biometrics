@@ -1,192 +1,172 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { ArrowRight, CalendarCheck, ClipboardCheck, LogIn, LogOut, RotateCw, ScanFace, ShieldAlert } from 'lucide-react';
-import { Skeleton } from '@/shared/ui/Spinner';
-import { formatSimilarity } from '@/modules/attendance/components/attendanceColumns';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { ClipboardCheck, LogOut, RotateCw, UserCheck, UserX } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
-import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
-import { StatCard } from '@/shared/ui/StatCard';
+import { Card } from '@/shared/ui/Card';
 import { ErrorBanner } from '@/shared/ui/Feedback';
-import { Input, Select } from '@/shared/forms/Fields';
-import { formatDate, formatNumber, formatTime, todayISO } from '@/shared/utils/format';
-import { attendanceTimeOf, employeeCode, employeeName, locationOf } from '@/shared/utils/entity';
-import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
-import { useAllAttendanceRecords, useAttendanceDashboard } from '@/modules/attendance/hooks/useAttendance';
-import { usePendingEmployees } from '@/modules/employees/hooks/useEmployees';
-import { PersonCell } from '@/shared/ui/Avatar';
-import { DashboardBreakdowns, DashboardMetrics } from '../components/DashboardMetrics';
+import { Select } from '@/shared/forms/Fields';
+import { DateNavigator } from '@/shared/forms/DateNavigator';
+import { useAuth } from '@/shared/auth/AuthContext';
+import { formatDate, formatNumber, todayISO } from '@/shared/utils/format';
+import { useDashboardData } from '../hooks/useDashboardData';
 import { HourlyActivityChart, RecentActivity, SourceBreakdown } from '../components/ActivityCharts';
+import {
+  AttentionCard,
+  BreakdownCard,
+  EarliestArrivalsCard,
+  FaceQualityCard,
+  KpiCard,
+  PeopleCard,
+  PresenceCard,
+} from '../components/DashboardWidgets';
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
 
 export default function DashboardPage() {
-  const [date, setDate] = useState(todayISO);
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const date = searchParams.get('date') || todayISO();
   const [companyId, setCompanyId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
 
-  const companies = useCompanyOptions();
-  const departments = useDepartmentOptions(companyId);
+  const data = useDashboardData({ date, companyId, departmentId });
+  const { loading, isToday } = data;
+  const firstName = (user?.fullName || user?.username || '').split(' ')[0];
 
-  const scope = useMemo(() => ({ date, companyId, departmentId }), [date, companyId, departmentId]);
-  const dashboard = useAttendanceDashboard(scope);
-
-  // Every valid record for the day (all pages) — charts, counts and latest activity
-  const dayRecords = useAllAttendanceRecords(
-    {
-      fromDate: date,
-      toDate: date,
-      companyId,
-      departmentId,
-      recordStatus: 'VALID',
-      sortBy: 'attendanceTime',
-      sortDirection: 'DESC',
-    },
-    { refetchInterval: 60_000 },
-  );
-  const pending = usePendingEmployees();
-
-  const records = useMemo(() => dayRecords.data ?? [], [dayRecords.data]);
-  const checkIns = records.filter((r) => r.attendanceType === 'CHECK_IN').length;
-  const checkOuts = records.filter((r) => r.attendanceType === 'CHECK_OUT').length;
-  const uniqueEmployees = new Set(records.map((r) => r.employeeId ?? employeeCode(r))).size;
-  // The backend doesn't return isMocked yet — show the alert card only once it does
-  const mockReported = records.some((r) => locationOf(r)?.isMocked != null);
-  const mocked = records.filter((r) => locationOf(r)?.isMocked);
-  const lowestMatches = records
-    .filter((r) => r.faceSimilarity != null)
-    .sort((a, b) => a.faceSimilarity - b.faceSimilarity)
-    .slice(0, 5);
-  const isToday = date === todayISO();
-
-  const refresh = () => {
-    dashboard.refetch();
-    dayRecords.refetch();
-    pending.refetch();
-  };
+  const setDate = (d) => setSearchParams(d === todayISO() ? {} : { date: d }, { replace: true });
+  const presentCount = data.present.length;
 
   return (
     <>
-      <PageHeader
-        eyebrow={isToday ? 'Live · refreshes every minute' : 'Historical view'}
-        title="Attendance dashboard"
-        description={`Overview for ${formatDate(date, 'EEEE, dd MMMM yyyy')}`}
-        actions={
-          <Button variant="secondary" icon={RotateCw} onClick={refresh} loading={dashboard.isFetching || dayRecords.isFetching}>
-            Refresh
-          </Button>
-        }
-      />
+      {/* Header */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-2 font-mono text-[11px] tracking-widest text-ink-faint uppercase">
+            {isToday ? (
+              <>
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                  <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                </span>
+                Live
+              </>
+            ) : (
+              'Past day'
+            )}
+            <span>· {formatDate(date, 'EEEE, dd MMMM yyyy')}</span>
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
+            {isToday ? `${greeting()}${firstName ? `, ${firstName}` : ''}` : 'Attendance overview'}
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            {loading
+              ? 'Loading today’s attendance…'
+              : isToday
+                ? `${formatNumber(data.working.length)} working now · ${formatNumber(presentCount)} of ${formatNumber(data.expected)} employees have checked in today.`
+                : `${formatNumber(presentCount)} of ${formatNumber(data.expected)} employees attended.`}
+          </p>
+        </div>
+        <Button variant="secondary" icon={RotateCw} onClick={data.refetch} loading={data.fetching && !loading}>
+          Refresh
+        </Button>
+      </div>
 
-      {/* Filters — one row above the charts */}
+      {/* Filters */}
       <Card className="mb-6">
-        <div className="grid gap-3 p-4 sm:grid-cols-3">
-          <Input type="date" label="Date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value || todayISO())} />
+        <div className="flex flex-wrap items-center gap-3 p-3">
+          <DateNavigator date={date} onChange={setDate} />
+          <div className="mx-1 hidden h-8 w-px bg-line md:block" aria-hidden="true" />
           <Select
-            label="Company"
+            aria-label="Company"
             placeholder="All companies"
-            options={companies.options}
+            options={data.companies.options}
             value={companyId}
             onChange={(e) => {
               setCompanyId(e.target.value);
               setDepartmentId('');
             }}
+            wrapperClassName="w-full sm:w-60"
           />
           <Select
-            label="Department"
+            aria-label="Department"
             placeholder="All departments"
-            options={departments.options}
+            options={data.departments.options}
             value={departmentId}
             onChange={(e) => setDepartmentId(e.target.value)}
+            wrapperClassName="w-full sm:w-52"
           />
         </div>
       </Card>
 
-      <div className="space-y-6">
-        <DashboardMetrics query={dashboard} />
+      {data.error && <ErrorBanner error={data.error} onRetry={data.refetch} title="Could not load attendance" className="mb-6" />}
 
-        {dayRecords.error && <ErrorBanner error={dayRecords.error} onRetry={dayRecords.refetch} title="Could not load the day's records" />}
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <KpiCard
+          icon={UserCheck}
+          tone="emerald"
+          label="Present"
+          value={formatNumber(presentCount)}
+          sub={`of ${formatNumber(data.expected)} · ${data.rate}%`}
+          progress={data.rate}
+          loading={loading}
+        />
+        <KpiCard
+          icon={UserCheck}
+          tone={isToday ? 'emerald' : 'amber'}
+          label={isToday ? 'Working now' : 'No check-out'}
+          value={formatNumber(data.working.length)}
+          sub={isToday ? 'Currently checked in' : 'Checked in, never out'}
+          pulse={isToday && data.working.length > 0}
+          loading={loading}
+          delay={0.04}
+        />
+        <KpiCard icon={LogOut} tone="sky" label="Checked out" value={formatNumber(data.checkedOut.length)} sub="Finished for the day" loading={loading} delay={0.08} />
+        <KpiCard icon={UserX} tone="zinc" label="Not checked in" value={formatNumber(data.notIn.length)} sub="Approved, no record" loading={loading} delay={0.12} />
+        <KpiCard
+          icon={ClipboardCheck}
+          tone="brand"
+          label="Pending approvals"
+          value={formatNumber(data.pending.length)}
+          sub="Awaiting HR review"
+          to="/approvals"
+          delay={0.16}
+          className="col-span-2 lg:col-span-1"
+        />
+      </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Employees seen" value={formatNumber(uniqueEmployees)} hint="With a valid record" icon={CalendarCheck} accent loading={dayRecords.isLoading} />
-          <StatCard label="Check-ins" value={formatNumber(checkIns)} icon={LogIn} loading={dayRecords.isLoading} />
-          <StatCard label="Check-outs" value={formatNumber(checkOuts)} icon={LogOut} loading={dayRecords.isLoading} />
-          <StatCard
-            label="Pending approvals"
-            value={formatNumber(pending.data?.length ?? 0)}
-            hint="Awaiting HR verification"
-            icon={ClipboardCheck}
-            loading={pending.isLoading}
-          />
+      {/* Presence + hourly */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <PresenceCard data={data} loading={loading} />
+        <div className="xl:col-span-2">
+          <HourlyActivityChart records={data.records} loading={loading} />
         </div>
+      </div>
 
-        <div className="grid gap-6 xl:grid-cols-3">
-          <div className="space-y-6 xl:col-span-2">
-            <HourlyActivityChart records={records} loading={dayRecords.isLoading} />
-            <div className="grid gap-6 md:grid-cols-2">
-              <SourceBreakdown records={records} loading={dayRecords.isLoading} />
-              {mockReported ? (
-                <Card>
-                  <CardHeader
-                    title="Mock location alerts"
-                    description="Records where the device reported a fake GPS"
-                    icon={ShieldAlert}
-                  />
-                  <CardBody className="space-y-3">
-                    {mocked.length === 0 ? (
-                      <p className="text-sm text-ink-muted">No mocked locations detected for this day.</p>
-                    ) : (
-                      mocked.slice(0, 5).map((r) => <PersonCell key={r.id} name={employeeName(r)} sub={employeeCode(r)} />)
-                    )}
-                    {mocked.length > 5 && <p className="text-xs text-ink-faint">+{mocked.length - 5} more</p>}
-                  </CardBody>
-                </Card>
-              ) : (
-                <Card>
-                  <CardHeader
-                    title="Lowest face-match scores"
-                    description="Weakest biometric matches for this day"
-                    icon={ScanFace}
-                  />
-                  <CardBody className="space-y-3">
-                    {dayRecords.isLoading ? (
-                      <Skeleton className="h-32 w-full" />
-                    ) : lowestMatches.length === 0 ? (
-                      <p className="text-sm text-ink-muted">No face-verified records for this day.</p>
-                    ) : (
-                      lowestMatches.map((r) => (
-                        <div key={r.id} className="flex items-center gap-3">
-                          <div className="min-w-0 flex-1">
-                            <PersonCell name={employeeName(r)} sub={formatTime(attendanceTimeOf(r))} />
-                          </div>
-                          <span className="tabular font-mono text-sm text-ink">{formatSimilarity(r.faceSimilarity)}</span>
-                        </div>
-                      ))
-                    )}
-                  </CardBody>
-                </Card>
-              )}
-            </div>
-          </div>
-          <div className="space-y-6">
-            <RecentActivity records={records} loading={dayRecords.isLoading} />
-            {(pending.data?.length ?? 0) > 0 && (
-              <Link
-                to="/approvals"
-                className="group flex items-center justify-between rounded-2xl border border-brand-600/40 bg-brand-600/5 px-5 py-4 transition-colors hover:bg-brand-600/10"
-              >
-                <div>
-                  <p className="font-display text-sm font-semibold text-ink">
-                    {pending.data.length} employee{pending.data.length > 1 ? 's' : ''} waiting for approval
-                  </p>
-                  <p className="text-xs text-ink-muted">Verify identity and assign company & department</p>
-                </div>
-                <ArrowRight className="size-4 text-brand-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </Link>
-            )}
-          </div>
+      {/* People + latest activity */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <PeopleCard data={data} date={date} loading={loading} />
         </div>
+        <RecentActivity records={data.latest} loading={loading} limit={6} />
+      </div>
 
-        <DashboardBreakdowns data={dashboard.data} />
+      {/* Breakdown + needs attention */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <BreakdownCard data={data} loading={loading} />
+        </div>
+        <AttentionCard data={data} date={date} loading={loading} />
+      </div>
 
+      {/* Arrivals, face quality, capture source */}
+      <div className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <EarliestArrivalsCard data={data} date={date} loading={loading} />
+        <FaceQualityCard data={data} loading={loading} />
+        <SourceBreakdown records={data.records} loading={loading} />
       </div>
     </>
   );
