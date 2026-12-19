@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Bell, ChevronDown, ClipboardCheck, LogOut, Menu as MenuIcon, Moon, Plus, Search, Sun, UserRound } from 'lucide-react';
+import { Bell, ChevronDown, ClipboardCheck, LogOut, Menu as MenuIcon, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, UserRound } from 'lucide-react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
 import { useTheme } from '@/shared/theme/ThemeContext';
@@ -64,7 +64,7 @@ function Notifications() {
   );
 }
 
-export function Topbar({ onMenu, onSearch, onQuickAction }) {
+export function Topbar({ onMenu, onSearch, onQuickAction, collapsed, onToggleSidebar }) {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
   const { pathname } = useLocation();
@@ -80,9 +80,21 @@ export function Topbar({ onMenu, onSearch, onQuickAction }) {
         <MenuIcon className="size-5" />
       </button>
 
+      {/* Desktop: collapse / expand the sidebar (also Ctrl/⌘ + B) */}
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        className={cn(iconBtn, 'hidden border border-line bg-surface lg:grid')}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        aria-expanded={!collapsed}
+        title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl/⌘ + B)`}
+      >
+        {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+      </button>
+
       {/* Where am I */}
       <div className="flex min-w-0 items-center gap-4">
-        <div className="min-w-0 border-l-2 border-line pl-3 leading-tight max-lg:border-0 max-lg:pl-0">
+        <div className="min-w-0 leading-tight">
           <p className="truncate text-[15px] font-semibold text-ink">{nav?.item.label ?? 'Falcon Biometrics'}</p>
           <p className="truncate text-xs text-ink-muted">{nav?.group.label ?? 'Attendance'}</p>
         </div>

@@ -135,7 +135,7 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-full overflow-hidden bg-sidebar">
       {/* Soft brand glow */}
-      <div aria-hidden="true" className="pointer-events-none absolute -top-40 -left-40 size-[36rem] rounded-full bg-brand-600/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 -left-40 size-144 rounded-full bg-brand-600/20 blur-3xl" />
       {/* Big circle sweeping in from the right (desktop) */}
       <motion.div
         aria-hidden="true"
@@ -256,7 +256,7 @@ export default function LoginPage() {
       </div>
 
       {/* Line-art illustration */}
-      <Illustration className="pointer-events-none absolute bottom-0 left-0 hidden w-[520px] text-zinc-800 lg:block" />
+      <Illustration className="pointer-events-none absolute bottom-0 left-0 hidden w-130 text-zinc-800 lg:block" />
 
       {/* Theme toggle */}
       <button

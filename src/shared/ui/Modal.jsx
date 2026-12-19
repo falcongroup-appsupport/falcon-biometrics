@@ -100,7 +100,10 @@ export function Modal({ open, onClose, title, description, size = 'md', children
   );
 }
 
-export function Drawer({ open, onClose, title, description, children, footer }) {
+const DRAWER_SIZES = { md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-xl' };
+
+/** Side panel. size: md (448px) | lg (512px) | xl (576px). `icon` adds a tinted tile next to the title. */
+export function Drawer({ open, onClose, title, description, children, footer, size = 'md', icon: Icon }) {
   const panelRef = useRef(null);
   const titleId = useId();
   useDialogBehaviour(open, onClose, panelRef);
@@ -125,14 +128,21 @@ export function Drawer({ open, onClose, title, description, children, footer }) 
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-            className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-surface shadow-2xl"
+            className={cn('relative flex h-full w-full flex-col border-l border-line bg-canvas shadow-2xl', DRAWER_SIZES[size] ?? DRAWER_SIZES.md)}
           >
-            <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-              <div>
-                <h2 id={titleId} className="font-display text-base font-semibold text-ink">
-                  {title}
-                </h2>
-                {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
+            <header className="flex items-center justify-between gap-4 border-b border-line bg-surface px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                {Icon && (
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600/10 text-brand-700 dark:text-brand-300">
+                    <Icon className="size-[18px]" aria-hidden="true" />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <h2 id={titleId} className="truncate font-display text-base font-semibold text-ink">
+                    {title}
+                  </h2>
+                  {description && <p className="mt-0.5 truncate text-sm text-ink-muted">{description}</p>}
+                </div>
               </div>
               <button
                 type="button"
@@ -144,7 +154,7 @@ export function Drawer({ open, onClose, title, description, children, footer }) 
               </button>
             </header>
             <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-5">{children}</div>
-            {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
+            {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-5 py-3">{footer}</footer>}
           </motion.aside>
         </div>
       )}

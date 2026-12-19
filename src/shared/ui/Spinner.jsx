@@ -16,6 +16,6 @@ export function FullPageLoader({ label = 'Loading…' }) {
   );
 }
 
-export function Skeleton({ className }) {
-  return <div className={cn('animate-pulse rounded-md bg-surface-2', className)} aria-hidden="true" />;
+export function Skeleton({ className, style }) {
+  return <div className={cn('animate-pulse rounded-md bg-surface-2', className)} style={style} aria-hidden="true" />;
 }

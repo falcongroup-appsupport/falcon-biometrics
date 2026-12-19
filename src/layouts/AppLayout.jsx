@@ -62,9 +62,15 @@ export function AppLayout() {
 
   return (
     <div className="min-h-full">
-      <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} onToggleCollapse={toggleCollapsed} />
+      <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className={cn('transition-[padding] duration-300 ease-out', collapsed ? 'lg:pl-[76px]' : 'lg:pl-[264px]')}>
-        <Topbar onMenu={() => setMobileOpen(true)} onSearch={() => setSearchOpen(true)} onQuickAction={runQuickAction} />
+        <Topbar
+          onMenu={() => setMobileOpen(true)}
+          onSearch={() => setSearchOpen(true)}
+          onQuickAction={runQuickAction}
+          collapsed={collapsed}
+          onToggleSidebar={toggleCollapsed}
+        />
         {/* Full width: pages use all the space next to the sidebar */}
         <motion.main
           key={`${location.pathname}|${tz}`}

@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, LogOut, Moon, ScanFace, Sun, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronsUpDown, LogOut, Moon, ScanFace, Sun, UserRound, X } from 'lucide-react';
 import { NAV_GROUPS } from './navConfig';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
@@ -10,9 +9,7 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Menu, MenuDivider, MenuItem } from '@/shared/ui/Menu';
 import { cn } from '@/shared/utils/cn';
-import { formatDate, humanize } from '@/shared/utils/format';
-import { offsetLabel, timeZoneInfo, useTimeZone } from '@/shared/time/timezone';
-import { authApi } from '@/modules/auth/api/authApi';
+import { humanize } from '@/shared/utils/format';
 import { usePendingEmployees } from '@/modules/employees/hooks/useEmployees';
 
 const GROUPS_KEY = 'fb-nav-closed-groups';
@@ -34,38 +31,6 @@ function PendingBadge({ collapsed }) {
     </span>
   ) : (
     <span className="tabular ml-auto rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white/80">{count}</span>
-  );
-}
-
-/** "● API online · 09:42:18" — GET /api/health every minute + a live clock */
-function StatusStrip({ collapsed }) {
-  const { isSuccess, isError, isPending } = useQuery({ queryKey: ['health'], queryFn: authApi.health, refetchInterval: 60_000, retry: false });
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const tz = useTimeZone();
-  const label = isPending ? 'Checking API' : isSuccess ? 'API online' : 'API offline';
-  const dot = cn('size-2 shrink-0 rounded-full', isPending && 'animate-pulse bg-white/40', isSuccess && 'bg-lime-signal', isError && 'bg-red-400');
-
-  if (collapsed) {
-    return (
-      <div className="flex h-10 shrink-0 items-center justify-center border-b border-sidebar-line" title={`${label} (GET /api/health)`}>
-        <span className={dot} aria-label={label} />
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-10 shrink-0 items-center justify-between border-b border-sidebar-line px-5 font-mono text-[11px] tracking-[0.14em] text-white/70" title="GET /api/health">
-      <span className="flex items-center gap-2">
-        <span className={dot} aria-hidden="true" />
-        {label}
-      </span>
-      <time className="tabular text-white/50" dateTime={now.toISOString()} title={`${timeZoneInfo(tz).country} · ${offsetLabel(tz)}`}>
-        {formatDate(now, 'HH:mm:ss')}
-      </time>
-    </div>
   );
 }
 
@@ -132,7 +97,7 @@ function UserCard({ collapsed }) {
  * collapsed: icon-only rail (desktop). Labels move into a hover tooltip, group titles become dividers.
  * onHover(label, rect | null): shows the floating tooltip (rendered outside the scroll area so it isn't clipped).
  */
-function SidebarContent({ collapsed = false, onNavigate, onHover, onToggleCollapse, mobile = false }) {
+function SidebarContent({ collapsed = false, onNavigate, onHover }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [closed, setClosed] = useState(readClosed);
@@ -166,34 +131,11 @@ function SidebarContent({ collapsed = false, onNavigate, onHover, onToggleCollap
             </span>
           )}
         </Link>
-        {!collapsed && !mobile && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="ml-auto rounded-lg p-1.5 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label="Collapse sidebar"
-            title="Collapse sidebar (Ctrl/⌘ + B)"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-        )}
       </div>
 
-      <StatusStrip collapsed={collapsed} />
 
       {/* Nav */}
       <nav className={cn('scrollbar-thin flex-1 overflow-x-hidden overflow-y-auto py-4', collapsed ? 'space-y-3 px-3' : 'space-y-4 px-3')} aria-label="Main">
-        {collapsed && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="mx-auto mb-2 grid size-9 place-items-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white"
-            aria-label="Expand sidebar"
-            title="Expand sidebar (Ctrl/⌘ + B)"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        )}
         {groups.map((group, gi) => {
           const containsActive = group.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
           const open = collapsed || containsActive || !closed.has(group.label);
@@ -275,7 +217,7 @@ function SidebarContent({ collapsed = false, onNavigate, onHover, onToggleCollap
   );
 }
 
-export function Sidebar({ collapsed, mobileOpen, onClose, onToggleCollapse }) {
+export function Sidebar({ collapsed, mobileOpen, onClose }) {
   const [hover, setHover] = useState(null);
 
   return (
@@ -290,7 +232,6 @@ export function Sidebar({ collapsed, mobileOpen, onClose, onToggleCollapse }) {
       >
         <SidebarContent
           collapsed={collapsed}
-          onToggleCollapse={onToggleCollapse}
           onHover={(label, rect) => setHover(label ? { label, top: rect.top + rect.height / 2 } : null)}
         />
       </aside>
@@ -328,7 +269,7 @@ export function Sidebar({ collapsed, mobileOpen, onClose, onToggleCollapse }) {
               <button type="button" onClick={onClose} className="absolute top-5 -right-12 rounded-lg bg-sidebar p-2 text-white" aria-label="Close menu">
                 <X className="size-4" />
               </button>
-              <SidebarContent onNavigate={onClose} mobile />
+              <SidebarContent onNavigate={onClose} />
             </motion.aside>
           </div>
         )}
