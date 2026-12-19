@@ -35,7 +35,7 @@ function BrandMark() {
 /** Line-art: face scan frame, fingerprint and clock — attendance, drawn in the page's warm tint */
 function Illustration({ className }) {
   return (
-    <svg viewBox="0 0 560 230" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <svg viewBox="0 0 560 230" fill="none" stroke="#d3d3d3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       {/* phone */}
       <rect x="18" y="30" width="150" height="240" rx="22" />
       <path d="M72 46h42" />
