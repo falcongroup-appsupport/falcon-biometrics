@@ -14,27 +14,32 @@ const VIEWS = [
   { key: 'yearly', label: 'Yearly', weeks: 53, hint: 'Last 12 months', cellMax: 22 },
 ];
 
-/** Hours worked → shade 0–4 (single hue, light → dark) */
+/**
+ * Hours worked → one green ramp, light → dark — the same in light and dark mode.
+ * Over 10h is overtime: the strongest green with a gold border.
+ * (Missing check-out uses a red border so the two never look alike.)
+ */
+const OVERTIME_AFTER_HOURS = 10;
+const OVERTIME = 6;
 const LEVELS = [
-  { max: 0, label: 'No attendance' },
-  { max: 2, label: 'Under 2h' },
-  { max: 4, label: '2–4h' },
-  { max: 7, label: '4–7h' },
-  { max: Infinity, label: '7h or more' },
+  { label: 'No attendance', short: '0', cls: 'bg-surface-2 dark:bg-zinc-800/80' },
+  { label: 'Under 2h', short: '<2h', cls: 'bg-emerald-100' },
+  { label: '2-4h', short: '2-4', cls: 'bg-emerald-300' },
+  { label: '4-8h', short: '4-8', cls: 'bg-emerald-500' },
+  { label: '8-9h', short: '8-9', cls: 'bg-emerald-600' },
+  { label: '9-10h', short: '9-10', cls: 'bg-emerald-700' },
+  { label: 'Overtime · over 10h', short: '>10h', cls: 'bg-emerald-800 ring-2 ring-red-900 ring-inset' },
 ];
 const levelOf = (d) => {
   if (!d.present) return 0;
   const h = d.seconds / 3600;
-  return LEVELS.findIndex((l, i) => i > 0 && h < l.max);
+  if (h < 2) return 1;
+  if (h < 4) return 2;
+  if (h < 8) return 3;
+  if (h < 9) return 4;
+  if (h <= OVERTIME_AFTER_HOURS) return 5;
+  return OVERTIME;
 };
-
-const LEVEL_CLASS = [
-  'bg-surface-2 dark:bg-zinc-800/80',
-  'bg-emerald-200 dark:bg-emerald-950',
-  'bg-emerald-300 dark:bg-emerald-800',
-  'bg-emerald-500 dark:bg-emerald-600',
-  'bg-emerald-700 dark:bg-emerald-400',
-];
 
 const ROW_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'];
 
@@ -48,6 +53,8 @@ const describe = (d) => {
   const parts = [`${d.checkIns} check-in${d.checkIns === 1 ? '' : 's'}`, d.first && `first ${formatTime(d.first)}`];
   if (d.incomplete) parts.push('missing check-out');
   if (d.live) parts.push('still checked in');
+  const extra = d.seconds - OVERTIME_AFTER_HOURS * 3600;
+  if (extra > 0) parts.push(`${formatDuration(extra)} overtime`);
   return { title: `${worked} worked on ${day}`, sub: parts.filter(Boolean).join(' · ') };
 };
 
@@ -63,13 +70,14 @@ function StatTile({ label, value, sub }) {
 
 /**
  * GitHub-style attendance heatmap for an employee profile.
- * One square per day (Mon–Sun rows, week columns); shade = hours worked; click a day → its day page.
+ * One square per day (Mon-Sun rows, week columns); shade = hours worked; click a day → its day page.
  */
 export function ActivityHeatmap({ employee }) {
   const navigate = useNavigate();
   const [viewKey, setViewKey] = useState('yearly');
   const view = VIEWS.find((v) => v.key === viewKey);
   const { days, months, stats, isLoading, error, refetch } = useEmployeeActivity(employee, view.weeks);
+  const overtimeDays = days.filter((d) => !d.future && levelOf(d) === OVERTIME).length;
 
   const wrapRef = useRef(null);
   const scrollRef = useRef(null);
@@ -197,12 +205,20 @@ export function ActivityHeatmap({ employee }) {
                             onClick={() => d.present && navigate(`/employees/${employee.id}/day?date=${d.key}`)}
                             className={cn(
                               'aspect-square rounded-[4px] transition-transform focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:outline-none',
-                              LEVEL_CLASS[levelOf(d)],
+                              LEVELS[levelOf(d)].cls,
                               d.present ? cn('cursor-pointer', view.weeks > 26 ? 'hover:scale-125' : 'hover:scale-110') : 'cursor-default',
-                              d.incomplete && 'ring-2 ring-amber-500 ring-inset',
-                              d.live && 'ring-2 ring-emerald-400 ring-offset-1 ring-offset-surface',
+                              d.incomplete && 'ring-2 ring-red-500 ring-inset',
+                              d.live && 'relative grid place-items-center overflow-hidden',
                             )}
-                          />
+                          >
+                            {/* Still checked in today: a pulsing dot, kept inside the square */}
+                            {d.live && (
+                              <span className="pointer-events-none relative grid size-full place-items-center" aria-hidden="true">
+                                <span className="absolute size-1/2 animate-ping rounded-xs bg-white/80" />
+                                {/* <span className="relative size-[38%] max-w-2.5 rounded-full bg-white shadow-sm ring-[1.5px] ring-emerald-600" /> */}
+                              </span>
+                            )}
+                          </button>
                         );
                       })}
                     </motion.div>
@@ -237,16 +253,21 @@ export function ActivityHeatmap({ employee }) {
             <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-[11px] text-ink-faint">
               {stats.incomplete > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <span className="size-3 rounded-[3px] bg-surface-2 ring-2 ring-amber-500 ring-inset" aria-hidden="true" />
+                  <span className="size-3 rounded-[3px] bg-surface-2 ring-2 ring-red-500 ring-inset" aria-hidden="true" />
                   Missing check-out
                 </span>
               )}
-              <span className="flex items-center gap-1">
-                Less
-                {LEVEL_CLASS.map((c, i) => (
-                  <span key={i} className={cn('size-3 rounded-[3px]', c)} title={LEVELS[i].label} />
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" aria-label="Hours worked per day">
+                {LEVELS.slice(0, OVERTIME).map((l) => (
+                  <span key={l.short} className="flex items-center gap-1" title={l.label}>
+                    <span className={cn('size-3 rounded-[3px]', l.cls)} aria-hidden="true" />
+                    <span className="tabular">{l.short}</span>
+                  </span>
                 ))}
-                More
+              </span>
+              <span className="flex items-center gap-1.5 font-medium text-yellow-700 dark:text-yellow-300" title={LEVELS[OVERTIME].label}>
+                <span className={cn('size-3 rounded-[3px]', LEVELS[OVERTIME].cls)} aria-hidden="true" />
+                Overtime &gt;10h{overtimeDays > 0 && ` · ${overtimeDays} day${overtimeDays === 1 ? '' : 's'}`}
               </span>
             </div>
           </>
