@@ -7,7 +7,7 @@ import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { Input, Segmented, Select, Textarea } from '@/shared/forms/Fields';
 import { newRequestId } from '@/shared/api/apiUtils';
-import { toDateTimeLocal, toOffsetISO } from '@/shared/utils/format';
+import { parseDate, toDateTimeLocal, toOffsetISO } from '@/shared/utils/format';
 import { employeeCode, employeeName } from '@/shared/utils/entity';
 import { useApprovedEmployees } from '@/modules/employees/hooks/useEmployees';
 import { useCreateManualAttendance } from '../hooks/useAttendance';
@@ -20,7 +20,7 @@ const schema = z.object({
   attendanceTime: z
     .string()
     .min(1, 'Date and time are required')
-    .refine((v) => new Date(v) <= new Date(), 'Attendance time cannot be in the future'),
+    .refine((v) => (parseDate(v) ?? 0) <= new Date(), 'Attendance time cannot be in the future'),
   reason: z.string().trim().min(1, 'Reason is required').max(255, 'Keep the reason under 255 characters'),
   reportedWorkLocation: z.string().trim().max(150, 'Keep the location under 150 characters').optional(),
 });

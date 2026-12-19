@@ -1,9 +1,32 @@
 import { format, isValid, parseISO } from 'date-fns';
+import { inTz, nowInTz, tzDate } from '@/shared/time/timezone';
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * Anything date-like → a TZDate in the display time zone (header picker), or null.
+ * - "2026-12-14" (a calendar day) → midnight of that day in the display zone
+ * - "2026-12-14T08:30" (datetime-local input) → that wall-clock time in the display zone
+ * - ISO instants / Date / ms → the same instant, read in the display zone
+ */
 const toDate = (value) => {
-  if (!value) return null;
-  const d = value instanceof Date ? value : parseISO(String(value));
-  return isValid(d) ? d : null;
+  if (value == null || value === '') return null;
+  if (typeof value === 'string') {
+    if (DATE_ONLY.test(value)) {
+      const [y, m, d] = value.split('-').map(Number);
+      return tzDate(y, m - 1, d);
+    }
+    const local = LOCAL_INPUT.exec(value);
+    if (local) {
+      const [, y, mo, d, h, mi, sec] = local.map(Number);
+      return tzDate(y, mo - 1, d, h, mi, sec || 0);
+    }
+    const parsed = parseISO(value);
+    return isValid(parsed) ? inTz(parsed) : null;
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  return isValid(d) ? inTz(d) : null;
 };
 
 export const formatDate = (value, pattern = 'dd MMM yyyy') => {
@@ -15,15 +38,34 @@ export const formatTime = (value) => formatDate(value, 'hh:mm a');
 
 export const formatDateTime = (value) => formatDate(value, 'dd MMM yyyy, hh:mm a');
 
-/** yyyy-MM-dd in the browser's local timezone */
-export const todayISO = () => format(new Date(), 'yyyy-MM-dd');
+/** A plain clock time with no date/zone (e.g. a cutoff or an average start) — minutes since midnight */
+export const formatClock = (minutes) => {
+  if (minutes == null || Number.isNaN(Number(minutes))) return '—';
+  const m = Math.round(Number(minutes));
+  return format(new Date(2000, 0, 1, Math.floor(m / 60) % 24, m % 60), 'hh:mm a');
+};
 
-export const currentMonthISO = () => format(new Date(), 'yyyy-MM');
+/** Minutes since midnight of an instant, in the display zone */
+export const minutesOfDay = (value) => {
+  const d = toDate(value);
+  return d ? d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 : null;
+};
 
-/** Value for <input type="datetime-local"> */
-export const toDateTimeLocal = (date = new Date()) => format(date, "yyyy-MM-dd'T'HH:mm");
+/** yyyy-MM-dd of "today" in the display time zone */
+export const todayISO = () => format(nowInTz(), 'yyyy-MM-dd');
 
-/** datetime-local string → ISO-8601 with the local UTC offset, e.g. 2026-12-12T08:00:00+04:00 */
+export const currentMonthISO = () => format(nowInTz(), 'yyyy-MM');
+
+/** Calendar day (yyyy-MM-dd) of an instant in the display zone */
+export const dayKey = (value) => {
+  const d = toDate(value);
+  return d ? format(d, 'yyyy-MM-dd') : null;
+};
+
+/** Value for <input type="datetime-local">, in the display zone */
+export const toDateTimeLocal = (date = new Date()) => format(toDate(date) ?? nowInTz(), "yyyy-MM-dd'T'HH:mm");
+
+/** datetime-local string (display zone) → ISO-8601 with that zone's offset, e.g. 2026-12-12T08:00:00+04:00 */
 export const toOffsetISO = (localValue) => {
   const d = toDate(localValue);
   return d ? format(d, "yyyy-MM-dd'T'HH:mm:ssXXX") : null;

@@ -6,6 +6,7 @@ import { ManualAttendanceModal } from '@/modules/attendance/components/ManualAtt
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { CommandPalette } from './CommandPalette';
+import { useTimeZone } from '@/shared/time/timezone';
 
 const COLLAPSE_KEY = 'fb-sidebar-collapsed';
 
@@ -23,6 +24,8 @@ export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const location = useLocation();
+  // Changing the time zone remounts the page so every date, "today" and filter is recomputed in the new zone
+  const tz = useTimeZone();
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((c) => {
@@ -64,7 +67,7 @@ export function AppLayout() {
         <Topbar onMenu={() => setMobileOpen(true)} onSearch={() => setSearchOpen(true)} onQuickAction={runQuickAction} />
         {/* Full width: pages use all the space next to the sidebar */}
         <motion.main
-          key={location.pathname}
+          key={`${location.pathname}|${tz}`}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}

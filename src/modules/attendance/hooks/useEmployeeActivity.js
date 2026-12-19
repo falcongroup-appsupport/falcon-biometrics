@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { addDays, format, startOfWeek, subWeeks } from 'date-fns';
 import { fetchAllPages } from '@/shared/api/apiUtils';
 import { attendanceTimeOf } from '@/shared/utils/entity';
-import { todayISO } from '@/shared/utils/format';
+import { dayKey, todayISO } from '@/shared/utils/format';
+import { nowInTz } from '@/shared/time/timezone';
 import { isCountedRecord } from '@/shared/utils/enums';
 import { attendanceApi } from '../api/attendanceApi';
 import { normalizeAttendance } from '../utils/normalizeAttendance';
@@ -51,7 +52,7 @@ function summariseDay(records, dateKey, now) {
 export function useEmployeeActivity(employee, weeks) {
   const employeeId = employee?.id;
   const code = employee?.employeeCode;
-  const today = new Date();
+  const today = nowInTz();
   const gridStart = startOfWeek(subWeeks(today, ACTIVITY_WEEKS - 1), { weekStartsOn: 1 });
   const fromDate = format(gridStart, 'yyyy-MM-dd');
   const toDate = todayISO();
@@ -72,13 +73,13 @@ export function useEmployeeActivity(employee, weeks) {
     const now = Date.now();
     const byDate = new Map();
     (q.data ?? []).forEach((r) => {
-      const key = r.attendanceDate ?? format(new Date(attendanceTimeOf(r)), 'yyyy-MM-dd');
+      const key = r.attendanceDate ?? dayKey(attendanceTimeOf(r));
       if (!byDate.has(key)) byDate.set(key, []);
       byDate.get(key).push(r);
     });
 
     // Grid for the requested view: `weeks` columns ending with the current week
-    const start = startOfWeek(subWeeks(new Date(), weeks - 1), { weekStartsOn: 1 });
+    const start = startOfWeek(subWeeks(nowInTz(), weeks - 1), { weekStartsOn: 1 });
     const days = [];
     for (let i = 0; i < weeks * 7; i += 1) {
       const date = addDays(start, i);

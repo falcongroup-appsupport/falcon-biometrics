@@ -1,6 +1,6 @@
 import { eachDayOfInterval, endOfMonth, format, parseISO, startOfMonth } from 'date-fns';
 import { extractTables } from '@/shared/utils/metrics';
-import { humanize } from '@/shared/utils/format';
+import { humanize, minutesOfDay, todayISO } from '@/shared/utils/format';
 
 /**
  * Day statuses from GET /attendance/employees/{id}/monthly-summary (dayStatuses[].status).
@@ -53,20 +53,15 @@ export const STATUS_ORDER = ['PRESENT', 'SUNDAY_WORKED', 'WEEK_OFF_WORKED', 'PEN
 
 const dayDate = (d) => String(d.attendanceDate ?? d.date ?? '').slice(0, 10) || null;
 const num = (v) => (typeof v === 'number' && !Number.isNaN(v) ? v : null);
-/** Minutes since local midnight */
-const localMinutes = (iso) => {
-  const d = new Date(iso);
-  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
-};
+/** Minutes since midnight in the display time zone */
+const localMinutes = (iso) => minutesOfDay(iso);
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-/** Minutes since midnight → Date today (for formatTime) */
-export const minutesToDate = (m) => (m == null ? null : new Date(2000, 0, 1, Math.floor(m / 60), Math.round(m % 60)));
 
 /**
  * Normalizes the monthly summary into everything the panel renders:
  * one entry per calendar day of the month (with its status and day summary), totals and insights.
  */
-export function buildMonth(data, month, today = format(new Date(), 'yyyy-MM-dd')) {
+export function buildMonth(data, month, today = todayISO()) {
   const days = (Array.isArray(data?.days) ? data.days : extractTables(data).find(({ rows }) => rows.some(dayDate))?.rows ?? [])
     .filter(dayDate);
   const byDate = new Map(days.map((d) => [dayDate(d), d]));

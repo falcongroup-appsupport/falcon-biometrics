@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, LogOut, Moon, ScanFace, Sun, UserRound, X } from 'lucide-react';
-import { format } from 'date-fns';
 import { NAV_GROUPS } from './navConfig';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
@@ -11,7 +10,8 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Menu, MenuDivider, MenuItem } from '@/shared/ui/Menu';
 import { cn } from '@/shared/utils/cn';
-import { humanize } from '@/shared/utils/format';
+import { formatDate, humanize } from '@/shared/utils/format';
+import { offsetLabel, timeZoneInfo, useTimeZone } from '@/shared/time/timezone';
 import { authApi } from '@/modules/auth/api/authApi';
 import { usePendingEmployees } from '@/modules/employees/hooks/useEmployees';
 
@@ -45,6 +45,7 @@ function StatusStrip({ collapsed }) {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+  const tz = useTimeZone();
   const label = isPending ? 'Checking API' : isSuccess ? 'API online' : 'API offline';
   const dot = cn('size-2 shrink-0 rounded-full', isPending && 'animate-pulse bg-white/40', isSuccess && 'bg-lime-signal', isError && 'bg-red-400');
 
@@ -61,8 +62,8 @@ function StatusStrip({ collapsed }) {
         <span className={dot} aria-hidden="true" />
         {label}
       </span>
-      <time className="tabular text-white/50" dateTime={now.toISOString()}>
-        {format(now, 'HH:mm:ss')}
+      <time className="tabular text-white/50" dateTime={now.toISOString()} title={`${timeZoneInfo(tz).country} · ${offsetLabel(tz)}`}>
+        {formatDate(now, 'HH:mm:ss')}
       </time>
     </div>
   );

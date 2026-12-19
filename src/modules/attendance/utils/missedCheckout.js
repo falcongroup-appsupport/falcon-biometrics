@@ -1,4 +1,6 @@
 import { addDays, format } from 'date-fns';
+import { dayKey } from '@/shared/utils/format';
+import { tzDate } from '@/shared/time/timezone';
 import { attendanceTimeOf, employeeIdOf, employeeName } from '@/shared/utils/entity';
 
 export const DEFAULT_CUTOFF = '23:00';
@@ -25,14 +27,14 @@ export const saveCutoff = (value) => {
 export const recordDay = (r) => {
   if (r.attendanceDate) return r.attendanceDate;
   const t = attendanceTimeOf(r);
-  return t ? format(new Date(t), 'yyyy-MM-dd') : null;
+  return t ? dayKey(t) : null;
 };
 
-/** "yyyy-MM-dd" + "HH:mm" → local Date */
+/** "yyyy-MM-dd" + "HH:mm" → that wall-clock moment in the display time zone */
 export const atTime = (day, hhmm) => {
   const [y, mo, d] = day.split('-').map(Number);
   const [h, mi] = hhmm.split(':').map(Number);
-  return new Date(y, mo - 1, d, h, mi, 0, 0);
+  return tzDate(y, mo - 1, d, h, mi, 0);
 };
 
 /** "yyyy-MM-dd" + n days */

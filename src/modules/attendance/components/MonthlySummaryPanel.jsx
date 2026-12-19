@@ -16,13 +16,13 @@ import { StatCard } from '@/shared/ui/StatCard';
 import { Badge } from '@/shared/ui/Badge';
 import { EmptyState, ErrorBanner } from '@/shared/ui/Feedback';
 import { ChartTooltip } from '@/modules/dashboard/components/ChartTooltip';
-import { formatDate, formatDuration, formatDurationShort, formatTime } from '@/shared/utils/format';
+import { formatClock, formatDate, formatDuration, formatDurationShort, formatTime, minutesOfDay } from '@/shared/utils/format';
 
 /** Short spans (e.g. a 47-second test punch) as "0m 47s" instead of "0h 00m" */
 const dur = (s) => (s > 0 && s < 3600 ? formatDurationShort(s) : formatDuration(s));
 import { cn } from '@/shared/utils/cn';
 import { useMonthlySummary } from '../hooks/useAttendance';
-import { STATUS_ORDER, buildMonth, minutesToDate, statusMeta } from '../utils/monthlySummary';
+import { STATUS_ORDER, buildMonth, statusMeta } from '../utils/monthlySummary';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WORK = 'var(--color-emerald-600, #059669)';
@@ -149,8 +149,8 @@ function KpiGrid({ totals, insights }) {
   const tiles = [
     { label: 'Total worked', value: formatDuration(totals.workingSeconds), hint: `Avg ${formatDuration(totals.avgWorkingPerDay)} per day worked`, icon: Hourglass, accent: true },
     { label: 'Total break', value: formatDuration(totals.breakSeconds), hint: `Avg ${formatDuration(totals.avgBreakPerDay)} per day worked`, icon: Coffee },
-    { label: 'Avg first check-in', value: formatTime(minutesToDate(insights.avgStart)), hint: insights.earliestStart != null ? `Earliest ${formatTime(minutesToDate(insights.earliestStart))}` : null, icon: LogIn },
-    { label: 'Avg last check-out', value: formatTime(minutesToDate(insights.avgFinish)), hint: insights.latestFinish != null ? `Latest ${formatTime(minutesToDate(insights.latestFinish))}` : null, icon: LogOut },
+    { label: 'Avg first check-in', value: insights.avgStart != null ? formatClock(insights.avgStart) : '—', hint: insights.earliestStart != null ? `Earliest ${formatClock(insights.earliestStart)}` : null, icon: LogIn },
+    { label: 'Avg last check-out', value: insights.avgFinish != null ? formatClock(insights.avgFinish) : '—', hint: insights.latestFinish != null ? `Latest ${formatClock(insights.latestFinish)}` : null, icon: LogOut },
     { label: 'Longest day', value: insights.longest ? formatDuration(insights.longest.working) : '—', hint: insights.longest ? formatDate(insights.longest.date, 'EEE, dd MMM') : null, icon: Trophy },
     { label: 'Punches', value: `${totals.checkIns} in · ${totals.checkOuts} out`, hint: totals.checkIns !== totals.checkOuts ? 'Unmatched punches on incomplete days' : 'All punches matched', icon: Fingerprint },
   ];
@@ -260,10 +260,7 @@ function DailyHoursChart({ calendar }) {
 
 /* ───────────────────────── Day table ───────────────────────── */
 
-const minutesOf = (iso) => {
-  const d = new Date(iso);
-  return d.getHours() * 60 + d.getMinutes();
-};
+const minutesOf = (iso) => Math.floor(minutesOfDay(iso) ?? 0);
 
 /** 24-hour strip of the day: working green, break red, local time */
 function MiniTimeline({ day }) {

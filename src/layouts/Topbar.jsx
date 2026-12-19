@@ -1,5 +1,4 @@
 import { Link, useLocation, useNavigate } from 'react-router';
-import { format } from 'date-fns';
 import { Bell, ChevronDown, ClipboardCheck, LogOut, Menu as MenuIcon, Moon, Plus, Search, Sun, UserRound } from 'lucide-react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
@@ -7,7 +6,9 @@ import { useTheme } from '@/shared/theme/ThemeContext';
 import { Avatar } from '@/shared/ui/Avatar';
 import { Menu, MenuDivider, MenuItem, MenuLabel } from '@/shared/ui/Menu';
 import { cn } from '@/shared/utils/cn';
-import { humanize } from '@/shared/utils/format';
+import { formatDate, humanize } from '@/shared/utils/format';
+import { useTimeZone } from '@/shared/time/timezone';
+import { TimeZonePicker } from './TimeZonePicker';
 import { employeeCode, employeeName } from '@/shared/utils/entity';
 import { usePendingEmployees } from '@/modules/employees/hooks/useEmployees';
 import { findNav } from './navConfig';
@@ -71,6 +72,7 @@ export function Topbar({ onMenu, onSearch, onQuickAction }) {
   const nav = findNav(pathname);
   const name = user?.fullName || user?.username;
   const actions = QUICK_ACTIONS.filter((a) => can(user, a.permission));
+  useTimeZone(); // re-render the date chip when the zone changes
 
   return (
     <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
@@ -86,7 +88,7 @@ export function Topbar({ onMenu, onSearch, onQuickAction }) {
         </div>
         <span className="hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 font-mono text-[11px] tracking-wider text-ink-muted xl:inline-flex">
           <span className="size-1.5 rounded-full bg-brand-500" aria-hidden="true" />
-          {format(new Date(), 'EEE, dd MMM yyyy')}
+          {formatDate(new Date(), 'EEE, dd MMM yyyy')}
         </span>
       </div>
 
@@ -135,9 +137,12 @@ export function Topbar({ onMenu, onSearch, onQuickAction }) {
           </Menu>
         )}
 
+        <TimeZonePicker />
+
         {can(user, 'approvals') && <Notifications />}
 
-        <button type="button" onClick={toggle} className={iconBtn} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+        {/* On phones the theme switch lives in the profile menu */}
+        <button type="button" onClick={toggle} className={cn(iconBtn, 'max-sm:hidden')} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
           {theme === 'dark' ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
         </button>
 

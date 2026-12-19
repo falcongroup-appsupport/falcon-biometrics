@@ -10,6 +10,7 @@ import { DateNavigator } from '@/shared/forms/DateNavigator';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { formatDate, formatNumber, todayISO } from '@/shared/utils/format';
 import { useDashboardData } from '../hooks/useDashboardData';
+import { nowInTz } from '@/shared/time/timezone';
 import { HourlyActivityChart, RecentActivity, SourceBreakdown } from '../components/ActivityCharts';
 import {
   AttentionCard,
@@ -22,7 +23,7 @@ import {
 } from '../components/DashboardWidgets';
 
 const greeting = () => {
-  const h = new Date().getHours();
+  const h = nowInTz().getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 };
 

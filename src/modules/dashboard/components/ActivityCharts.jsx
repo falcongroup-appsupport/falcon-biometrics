@@ -8,7 +8,7 @@ import { EmptyState } from '@/shared/ui/Feedback';
 import { PersonCell } from '@/shared/ui/Avatar';
 import { Skeleton } from '@/shared/ui/Spinner';
 import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE } from '@/shared/utils/enums';
-import { formatNumber, formatTime } from '@/shared/utils/format';
+import { formatNumber, formatTime, minutesOfDay } from '@/shared/utils/format';
 import { attendanceTimeOf, employeeCode, employeeName } from '@/shared/utils/entity';
 import { ChartTooltip } from './ChartTooltip';
 import { AttendancePhoto } from '@/modules/attendance/components/AttendancePhoto';
@@ -23,7 +23,7 @@ export function HourlyActivityChart({ records, loading }) {
     records.forEach((r) => {
       const t = attendanceTimeOf(r);
       if (!t) return;
-      const h = new Date(t).getHours();
+      const h = Math.floor((minutesOfDay(t) ?? NaN) / 60);
       if (Number.isNaN(h)) return;
       if (r.attendanceType === 'CHECK_IN') buckets[h].checkIns += 1;
       else if (r.attendanceType === 'CHECK_OUT') buckets[h].checkOuts += 1;

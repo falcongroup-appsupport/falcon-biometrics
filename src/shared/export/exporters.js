@@ -23,6 +23,8 @@
  * Values: date/time/datetime take an ISO string or Date; duration takes SECONDS.
  */
 
+import { parseDate } from '@/shared/utils/format';
+
 const BRAND = '1F6C5D'; // teal — matches the dashboard theme
 const INK = '18181B';
 const MUTED = '71717A';
@@ -58,11 +60,8 @@ export function saveBlob(blob, fileName) {
 
 /* ───────────────────────── value formatting ───────────────────────── */
 
-const toDate = (v) => {
-  if (v == null || v === '') return null;
-  const d = v instanceof Date ? v : new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00` : v);
-  return Number.isNaN(d.getTime()) ? null : d;
-};
+/** Dates are read in the dashboard's display time zone (header picker), so exports match the screen */
+const toDate = (v) => parseDate(v);
 const pad = (n) => String(n).padStart(2, '0');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -107,7 +106,7 @@ export function displayCell(value, type) {
 
 /**
  * Excel has no time zones — a Date is written as UTC. Shift it so the sheet shows the
- * viewer's local wall-clock time (what they see in the app).
+ * wall-clock time of the display time zone (what HR sees in the app).
  */
 const excelDate = (d) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
 

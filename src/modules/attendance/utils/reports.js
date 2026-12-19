@@ -1,8 +1,8 @@
 import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, RECORD_STATUS } from '@/shared/utils/enums';
-import { formatDate, formatSimilarity, formatTime, humanize } from '@/shared/utils/format';
+import { formatClock, formatDate, formatSimilarity, formatTime, humanize } from '@/shared/utils/format';
 import { attendanceTimeOf, companyNameOf, departmentNameOf, employeeCode, employeeName } from '@/shared/utils/entity';
 import { fmtDuration } from '@/shared/export/exporters';
-import { buildMonth, minutesToDate, statusMeta } from './monthlySummary';
+import { buildMonth, statusMeta } from './monthlySummary';
 import { openSegmentIndex } from './timeline';
 
 /**
@@ -57,8 +57,8 @@ export function monthlyReport(data, month, employee) {
       ['Total worked', fmtDuration(t.workingSeconds)],
       ['Total break', fmtDuration(t.breakSeconds)],
       ['Avg worked / day', fmtDuration(t.avgWorkingPerDay)],
-      ['Avg first check-in', m.insights.avgStart != null ? formatTime(minutesToDate(m.insights.avgStart)) : '—'],
-      ['Avg last check-out', m.insights.avgFinish != null ? formatTime(minutesToDate(m.insights.avgFinish)) : '—'],
+      ['Avg first check-in', m.insights.avgStart != null ? formatClock(m.insights.avgStart) : '—'],
+      ['Avg last check-out', m.insights.avgFinish != null ? formatClock(m.insights.avgFinish) : '—'],
       ['Longest day', m.insights.longest ? `${fmtDuration(m.insights.longest.working)} (${formatDate(m.insights.longest.date, 'dd MMM')})` : '—'],
     ],
     tables: [

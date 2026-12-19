@@ -27,12 +27,13 @@ import { Badge } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/Feedback';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { DataTable, Pagination } from '@/shared/tables/DataTable';
-import { Input, SearchInput, Select } from '@/shared/forms/Fields';
+import { SearchInput, Select } from '@/shared/forms/Fields';
+import { DateRangeNavigator } from '@/shared/forms/DateNavigator';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
 import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, PAGE_SIZE, toOptions } from '@/shared/utils/enums';
-import { formatDate, formatDuration, formatTime, todayISO } from '@/shared/utils/format';
+import { formatClock, formatDate, formatDuration, formatTime, minutesOfDay, todayISO } from '@/shared/utils/format';
 import { attendanceTimeOf, employeeCode, employeeIdOf, employeeName } from '@/shared/utils/entity';
 import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
 import { fetchAllPages } from '@/shared/api/apiUtils';
@@ -81,7 +82,7 @@ function useNow(intervalMs = 60_000) {
 /** "23:00" → "11:00 PM" */
 const cutoffLabel = (hhmm) => {
   const [h, m] = hhmm.split(':').map(Number);
-  return formatTime(new Date(2000, 0, 1, h, m));
+  return formatClock(h * 60 + m);
 };
 
 export default function AttendanceRecordsPage() {
@@ -421,7 +422,7 @@ export default function AttendanceRecordsPage() {
   const active = isMissed ? validInRange : records;
   const tableData = isMissed ? missedPage : records.data;
   const rangeIncludesToday = filters.fromDate <= today && (!filters.toDate || filters.toDate >= today);
-  const todayPending = rangeIncludesToday && now.getHours() * 60 + now.getMinutes() < Number(cutoff.slice(0, 2)) * 60 + Number(cutoff.slice(3));
+  const todayPending = rangeIncludesToday && minutesOfDay(now) < Number(cutoff.slice(0, 2)) * 60 + Number(cutoff.slice(3));
 
   return (
     <>
@@ -492,6 +493,15 @@ export default function AttendanceRecordsPage() {
 
       {/* Filters */}
       <Card className="mb-6 p-4">
+        <DateRangeNavigator
+          from={filters.fromDate}
+          to={filters.toDate}
+          onChange={({ from, to }) => {
+            setFilters((f) => ({ ...f, fromDate: from, toDate: to }));
+            setPage(0);
+          }}
+          className="mb-3 border-b border-line pb-3"
+        />
         <div className="flex flex-wrap items-center gap-3 [&>*]:w-full sm:[&>*]:w-auto">
           <SearchInput
             value={keyword}
@@ -502,8 +512,6 @@ export default function AttendanceRecordsPage() {
             placeholder="Search employee name or code…"
             className="sm:min-w-64 sm:flex-1"
           />
-          <Input type="date" aria-label="From date" value={filters.fromDate} max={filters.toDate || undefined} onChange={(e) => setFilter('fromDate', e.target.value)} wrapperClassName="sm:w-40" />
-          <Input type="date" aria-label="To date" value={filters.toDate} min={filters.fromDate || undefined} onChange={(e) => setFilter('toDate', e.target.value)} wrapperClassName="sm:w-40" />
           <Select aria-label="Company" placeholder="All companies" options={companies.options} value={filters.companyId} onChange={(e) => setFilter('companyId', e.target.value)} wrapperClassName="sm:w-52" />
           <Select aria-label="Department" placeholder="All departments" options={departments.options} value={filters.departmentId} onChange={(e) => setFilter('departmentId', e.target.value)} wrapperClassName="sm:w-48" />
           {isMissed ? (

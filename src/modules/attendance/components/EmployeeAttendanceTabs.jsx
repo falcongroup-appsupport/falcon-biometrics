@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
-import { Input } from '@/shared/forms/Fields';
+import { DateNavigator, MonthNavigator } from '@/shared/forms/DateNavigator';
 import { DataTable, Pagination } from '@/shared/tables/DataTable';
 import { currentMonthISO, todayISO } from '@/shared/utils/format';
 import { fetchAllPages } from '@/shared/api/apiUtils';
@@ -100,11 +100,7 @@ export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancel
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
         {tab !== 'history' && (
           <div className="flex flex-wrap items-center gap-2">
-            {tab === 'daily' ? (
-              <Input type="date" aria-label="Date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value || todayISO())} wrapperClassName="w-44" />
-            ) : (
-              <Input type="month" aria-label="Month" value={month} max={currentMonthISO()} onChange={(e) => setMonth(e.target.value || currentMonthISO())} wrapperClassName="w-44" />
-            )}
+            {tab === 'daily' ? <DateNavigator date={date} onChange={setDate} /> : <MonthNavigator month={month} onChange={setMonth} />}
             <ExportButtons getReport={buildReport} />
           </div>
         )}

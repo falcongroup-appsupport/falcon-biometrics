@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/Button';
 import { EnumBadge } from '@/shared/ui/Badge';
 import { Input, Textarea } from '@/shared/forms/Fields';
 import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, RECORD_STATUS } from '@/shared/utils/enums';
-import { formatDate, formatTime, toDateTimeLocal, toOffsetISO } from '@/shared/utils/format';
+import { formatDate, formatTime, parseDate, toDateTimeLocal, toOffsetISO } from '@/shared/utils/format';
 import { attendanceTimeOf, employeeCode, employeeName } from '@/shared/utils/entity';
 import { useEditAttendanceTime } from '../hooks/useAttendance';
 import { EDIT_REASONS } from '../constants/manualAttendance';
@@ -20,12 +20,12 @@ const schema = z.object({
   attendanceTime: z
     .string()
     .min(1, 'Date and time are required')
-    .refine((v) => new Date(v) <= new Date(), 'Attendance time cannot be in the future'),
+    .refine((v) => (parseDate(v) ?? 0) <= new Date(), 'Attendance time cannot be in the future'),
   reason: z.string().trim().min(3, 'Reason is required').max(255, 'Keep the reason under 255 characters'),
 });
 
 /** "yyyy-MM-ddTHH:mm" ± days, keeping the clock time */
-const shiftDays = (local, days) => toDateTimeLocal(addDays(new Date(local), days));
+const shiftDays = (local, days) => toDateTimeLocal(addDays(parseDate(local), days));
 
 /**
  * Change a record's time — PATCH /attendance/records/{id}/time.
@@ -67,8 +67,8 @@ export function EditAttendanceTimeModal({ record, open, onClose, defaults }) {
     );
   };
 
-  const pickedDate = picked ? new Date(picked) : null;
-  const validPick = pickedDate && !Number.isNaN(pickedDate.getTime());
+  const pickedDate = picked ? parseDate(picked) : null;
+  const validPick = !!pickedDate && !Number.isNaN(pickedDate.getTime());
   const unchanged = validPick && current && toDateTimeLocal(new Date(current)) === picked;
 
   return (
