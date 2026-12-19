@@ -6,15 +6,11 @@ import {
   Briefcase,
   Building2,
   CalendarClock,
-  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  ClipboardPen,
   Copy,
   Fingerprint,
-  Hash,
-  IdCard,
   Network,
   RotateCcw,
   ScanFace,
@@ -24,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Card } from '@/shared/ui/Card';
+import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { EnumBadge } from '@/shared/ui/Badge';
 import { Skeleton } from '@/shared/ui/Spinner';
@@ -84,9 +81,23 @@ const TONE = {
   neutral: { chip: 'bg-surface-2 text-ink-muted', text: 'text-ink' },
 };
 
+/** Who reviewed the registration, when, and what they wrote — from the employee + GET /employees/{id}/approval-details */
+function approvalSummary(employee, data, nameOf) {
+  const d = data ?? {};
+  const byRaw = pick(d, ['approvedByName', 'reviewedByName', 'rejectedByName', 'approvedBy', 'reviewedBy', 'rejectedBy']);
+  return {
+    status: employee.registrationStatus,
+    by: byRaw != null ? nameOf(byRaw, { fallback: null }) : null,
+    at: pick(d, ['approvedAt', 'reviewedAt', 'rejectedAt']) ?? pick(employee, ['approvedAt', 'reviewedAt', 'rejectedAt']),
+    remarks: pick(d, ['remarks', 'approvalRemarks']) ?? employee.remarks,
+    rejection: pick(d, ['rejectionReason']) ?? employee.rejectionReason,
+    verified: d.identityVerified ?? employee.identityVerified,
+  };
+}
+
 /* ───────────────────────── hero ───────────────────────── */
 
-function QuickTile({ icon: Icon, tone = 'neutral', label, value, hint, to, pulse }) {
+function QuickTile({ icon: Icon, tone = 'neutral', label, value, hint, to, onClick, pulse }) {
   const body = (
     <>
       <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', TONE[tone].chip)}>
@@ -104,12 +115,20 @@ function QuickTile({ icon: Icon, tone = 'neutral', label, value, hint, to, pulse
         <p className={cn('truncate font-display text-base font-semibold', TONE[tone].text)}>{value}</p>
         {hint && <p className="truncate text-xs text-ink-faint">{hint}</p>}
       </div>
-      {to && <ChevronRight className="size-4 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
+      {(to || onClick) && <ChevronRight className="size-4 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
     </>
   );
   const cls = 'group flex items-center gap-3 rounded-2xl border border-line bg-surface-2/40 p-3.5';
+  const interactive = 'transition-colors hover:border-brand-600/40 hover:bg-surface-2/70 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none';
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={cn(cls, interactive, 'w-full text-left')} aria-haspopup="dialog">
+        {body}
+      </button>
+    );
+  }
   return to ? (
-    <Link to={to} className={cn(cls, 'transition-colors hover:border-brand-600/40 hover:bg-surface-2/70')}>
+    <Link to={to} className={cn(cls, interactive)}>
       {body}
     </Link>
   ) : (
@@ -120,8 +139,16 @@ function QuickTile({ icon: Icon, tone = 'neutral', label, value, hint, to, pulse
 /**
  * Profile header: banner, latest capture photo (or initials), identity, actions and today's quick stats.
  */
-export function ProfileHero({ employee, latestRecord, today, todayLoading, biometrics, actions, todayHref }) {
+export function ProfileHero({ employee, latestRecord, today, todayLoading, biometrics, approval, actions, todayHref, onOpenFace, onOpenApproval }) {
   const name = employeeName(employee);
+  const nameOf = useUserName();
+  const review = approvalSummary(employee, approval?.data, nameOf);
+  const reviewTile =
+    review.status === 'PENDING_APPROVAL'
+      ? { value: 'Waiting for review', hint: 'Registered from the mobile app', tone: 'amber', icon: CalendarClock }
+      : review.status === 'REJECTED'
+        ? { value: 'Rejected', hint: [review.by && `by ${review.by}`, review.at && formatDate(review.at)].filter(Boolean).join(' · ') || 'Registration rejected', tone: 'red', icon: XCircle }
+        : { value: 'Approved', hint: [review.by && `by ${review.by}`, review.at && formatDate(review.at)].filter(Boolean).join(' · ') || 'Registration approved', tone: 'emerald', icon: BadgeCheck };
   const status = dayStatus(today ?? {});
   const face = faceReadiness(biometrics.data, biometrics.error);
 
@@ -203,6 +230,13 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
                   {departmentNameOf(employee)}
                 </span>
               )}
+              {employee.registrationId && (
+                <span className="inline-flex min-w-0 items-center gap-1" title={`Registration ID ${employee.registrationId}`}>
+                  <Fingerprint className="size-3.5 shrink-0 text-ink-faint" aria-hidden="true" />
+                  <span className="max-w-40 truncate font-mono text-xs text-ink sm:max-w-56">{employee.registrationId}</span>
+                  <CopyButton value={employee.registrationId} label="Registration ID" />
+                </span>
+              )}
             </div>
           </div>
 
@@ -210,7 +244,7 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
         </div>
 
         {/* Quick stats */}
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {todayLoading ? (
             Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-[74px] rounded-2xl" />)
           ) : (
@@ -236,7 +270,7 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
           {biometrics.isLoading ? (
             <Skeleton className="h-[74px] rounded-2xl" />
           ) : (
-            <QuickTile icon={ScanFace} label="Face ID" value={face.label} hint={face.hint} tone={face.tone} />
+            <QuickTile icon={ScanFace} label="Face ID" value={face.label} hint={face.hint} tone={face.tone} onClick={onOpenFace} />
           )}
           <QuickTile
             icon={employee.attendanceEnabled ? UserCheck : ShieldCheck}
@@ -245,83 +279,22 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
             hint={employee.attendanceEnabled ? 'Can check in from the app' : employee.registrationStatus === 'PENDING_APPROVAL' ? 'Enabled after approval' : 'Cannot check in'}
             tone={employee.attendanceEnabled ? 'emerald' : 'neutral'}
           />
+          {approval?.isLoading ? (
+            <Skeleton className="h-[74px] rounded-2xl" />
+          ) : (
+            <QuickTile icon={reviewTile.icon} label="Approval" value={reviewTile.value} hint={reviewTile.hint} tone={reviewTile.tone} onClick={onOpenApproval} />
+          )}
         </div>
       </div>
+
     </Card>
   );
 }
 
-/* ───────────────────────── sidebar cards ───────────────────────── */
+/* ───────────────────────── pop-ups ───────────────────────── */
 
-function SideCard({ title, icon: Icon, action, children }) {
-  return (
-    <Card>
-      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-        <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
-          <Icon className="size-4 text-ink-faint" aria-hidden="true" />
-          {title}
-        </h2>
-        {action}
-      </div>
-      <div className="px-5 pb-5">{children}</div>
-    </Card>
-  );
-}
-
-function InfoRow({ icon: Icon, label, children }) {
-  return (
-    <li className="flex items-start gap-3 py-2.5">
-      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-faint">
-        <Icon className="size-3.5" aria-hidden="true" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium tracking-wide text-ink-faint uppercase">{label}</p>
-        <div className="mt-0.5 text-sm break-words text-ink">{children}</div>
-      </div>
-    </li>
-  );
-}
-
-export function DetailsCard({ employee }) {
-  return (
-    <SideCard title="Details" icon={IdCard}>
-      <ul className="divide-y divide-line">
-        <InfoRow icon={Hash} label="Employee code">
-          <span className="inline-flex items-center gap-1 font-mono text-xs">
-            {employeeCode(employee) || '—'}
-            <CopyButton value={employeeCode(employee)} label="Employee code" />
-          </span>
-        </InfoRow>
-        <InfoRow icon={Building2} label="Company">
-          {companyNameOf(employee) || '—'}
-        </InfoRow>
-        <InfoRow icon={Network} label="Department">
-          {departmentNameOf(employee) || '—'}
-        </InfoRow>
-        <InfoRow icon={Briefcase} label="Designation">
-          {employee.designation || '—'}
-        </InfoRow>
-        <InfoRow icon={CalendarPlus} label="Registered">
-          {formatDate(employee.createdAt ?? employee.registeredAt)}
-        </InfoRow>
-        <InfoRow icon={Fingerprint} label="Registration ID">
-          {employee.registrationId ? (
-            <span className="flex items-center gap-1">
-              <span className="truncate font-mono text-[11px] text-ink-muted" title={employee.registrationId}>
-                {employee.registrationId}
-              </span>
-              <CopyButton value={employee.registrationId} label="Registration ID" />
-            </span>
-          ) : (
-            '—'
-          )}
-        </InfoRow>
-      </ul>
-    </SideCard>
-  );
-}
-
-export function FaceIdCard({ biometrics, canReset, onReset }) {
+/** Face ID pop-up — opened from the Face ID tile in the header */
+export function FaceIdModal({ open, onClose, biometrics, canReset, onReset }) {
   const { data, isLoading, error } = biometrics;
   const face = faceReadiness(data, error);
   const poses = data?.registeredPoses ?? [];
@@ -334,15 +307,22 @@ export function FaceIdCard({ biometrics, canReset, onReset }) {
     : [];
 
   return (
-    <SideCard
+    <Modal
+      open={open}
+      onClose={onClose}
       title="Face ID"
-      icon={ScanFace}
-      action={
-        canReset && data ? (
-          <Button size="sm" variant="ghost" icon={RotateCcw} onClick={onReset} className="-mr-2">
-            Reset
+      description="Face templates registered from the mobile app"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Close
           </Button>
-        ) : null
+          {canReset && data && (
+            <Button variant="danger" icon={RotateCcw} onClick={onReset}>
+              Reset face ID
+            </Button>
+          )}
+        </>
       }
     >
       {isLoading ? (
@@ -395,23 +375,16 @@ export function FaceIdCard({ biometrics, canReset, onReset }) {
           )}
         </div>
       )}
-    </SideCard>
+    </Modal>
   );
 }
 
-/** Registration → review timeline, built from the employee + GET /employees/{id}/approval-details */
-export function ApprovalCard({ employee, approval, canReview, onApprove, onReject }) {
-  const status = employee.registrationStatus;
-  const d = approval.data ?? {};
+/** Approval pop-up — registration → review timeline and every field of GET /employees/{id}/approval-details */
+export function ApprovalModal({ open, onClose, employee, approval, canReview, onApprove, onReject }) {
   const nameOf = useUserName();
-  // Prefer a name the API sends; otherwise turn the user id (approvedBy: 2) into a name
-  const byRaw = pick(d, ['approvedByName', 'reviewedByName', 'rejectedByName', 'approvedBy', 'reviewedBy', 'rejectedBy']);
-  const by = byRaw != null ? nameOf(byRaw, { fallback: null }) : null;
+  const { status, by, at, remarks, rejection, verified } = approvalSummary(employee, approval.data, nameOf);
+  // User id fields (approvedBy: 2) are shown as names
   const userFields = Object.fromEntries(USER_ID_FIELDS.map((k) => [k, (v) => nameOf(v)]));
-  const at = pick(d, ['approvedAt', 'reviewedAt', 'rejectedAt']) ?? pick(employee, ['approvedAt', 'reviewedAt', 'rejectedAt']);
-  const remarks = pick(d, ['remarks', 'approvalRemarks']) ?? employee.remarks;
-  const rejection = pick(d, ['rejectionReason']) ?? employee.rejectionReason;
-  const verified = d.identityVerified ?? employee.identityVerified;
 
   const steps = [
     {
@@ -442,7 +415,18 @@ export function ApprovalCard({ employee, approval, canReview, onApprove, onRejec
   const extra = approval.data && typeof approval.data === 'object';
 
   return (
-    <SideCard title="Approval" icon={ClipboardPen}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title="Approval"
+      description={`Registration review for ${employeeName(employee) || 'this employee'}`}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
       {approval.isLoading ? (
         <Skeleton className="h-28 w-full" />
       ) : (
@@ -477,17 +461,13 @@ export function ApprovalCard({ employee, approval, canReview, onApprove, onRejec
             ))}
           </ol>
           {extra && (
-            <details className="group mt-4 rounded-xl border border-line px-3 py-2 text-sm">
-              <summary className="cursor-pointer list-none text-xs font-medium text-ink-muted marker:hidden group-open:mb-3">
-                <span className="inline-flex items-center gap-1">
-                  <ChevronRight className="size-3 transition-transform group-open:rotate-90" aria-hidden="true" /> All approval details
-                </span>
-              </summary>
-              <ObjectDetails data={approval.data} exclude={['id', 'employeeId', 'approvedByName', 'reviewedByName', 'rejectedByName']} columns={1} format={userFields} />
-            </details>
+            <section className="mt-6 rounded-xl border border-line bg-surface-2/40 p-4">
+              <h3 className="mb-3 font-mono text-[11px] font-semibold tracking-widest text-ink-faint uppercase">All approval details</h3>
+              <ObjectDetails data={approval.data} exclude={['id', 'employeeId', 'approvedByName', 'reviewedByName', 'rejectedByName']} format={userFields} />
+            </section>
           )}
         </>
       )}
-    </SideCard>
+    </Modal>
   );
 }

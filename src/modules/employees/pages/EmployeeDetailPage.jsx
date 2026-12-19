@@ -14,7 +14,7 @@ import { ManualAttendanceModal } from '@/modules/attendance/components/ManualAtt
 import { EmployeeAttendanceTabs } from '@/modules/attendance/components/EmployeeAttendanceTabs';
 import { useAttendanceHistory, useCancelAttendance, useDailySummary } from '@/modules/attendance/hooks/useAttendance';
 import { useApprovalDetails, useBiometricStatus, useEmployee } from '../hooks/useEmployees';
-import { ApprovalCard, DetailsCard, FaceIdCard, ProfileHero } from '../components/EmployeeProfile';
+import { ApprovalModal, FaceIdModal, ProfileHero } from '../components/EmployeeProfile';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { ApproveEmployeeModal, RejectEmployeeDialog, ResetBiometricsDialog } from '../components/EmployeeActionModals';
 
@@ -31,17 +31,15 @@ function PageSkeleton() {
               <Skeleton className="h-4 w-80" />
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-[74px] rounded-2xl" />
             ))}
           </div>
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <Skeleton className="h-96 rounded-2xl" />
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
+      <Skeleton className="h-64 rounded-2xl" />
+      <Skeleton className="h-96 rounded-2xl" />
     </div>
   );
 }
@@ -57,7 +55,7 @@ export default function EmployeeDetailPage() {
   const history = useAttendanceHistory(id, 0);
   const cancelMutation = useCancelAttendance();
 
-  const [modal, setModal] = useState(null); // 'approve' | 'reject' | 'reset' | 'manual'
+  const [modal, setModal] = useState(null); // 'approve' | 'reject' | 'reset' | 'manual' | 'face' | 'approval'
   const [cancelTarget, setCancelTarget] = useState(null);
   const close = () => setModal(null);
 
@@ -124,36 +122,42 @@ export default function EmployeeDetailPage() {
         today={today.data}
         todayLoading={today.isLoading}
         biometrics={biometrics}
+        approval={approval}
         actions={actions}
         todayHref={todayHref}
+        onOpenFace={() => setModal('face')}
+        onOpenApproval={() => setModal('approval')}
       />
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className="space-y-6">
-          <DetailsCard employee={employee} />
-          <FaceIdCard biometrics={biometrics} canReset={can(user, 'resetBiometrics')} onReset={() => setModal('reset')} />
-          <ApprovalCard
-            employee={employee}
-            approval={approval}
-            canReview={canReview}
-            onApprove={() => setModal('approve')}
-            onReject={() => setModal('reject')}
-          />
-        </aside>
-
-        <section className="min-w-0 space-y-6">
-          <ActivityHeatmap employee={employee} />
-          <EmployeeAttendanceTabs
-            employeeId={id}
-            canCancel={can(user, 'cancelAttendance')}
-            onCancelRecord={setCancelTarget}
-            dayHref={(date) => `/employees/${id}/day?date=${date}`}
-            name={employeeName(employee)}
-            employee={employee}
-          />
-        </section>
+      {/* Yearly activity and the attendance summary use the full width */}
+      <div className="mt-6 space-y-6">
+        <ActivityHeatmap employee={employee} />
+        <EmployeeAttendanceTabs
+          employeeId={id}
+          canCancel={can(user, 'cancelAttendance')}
+          onCancelRecord={setCancelTarget}
+          dayHref={(date) => `/employees/${id}/day?date=${date}`}
+          name={employeeName(employee)}
+          employee={employee}
+        />
       </div>
 
+      <FaceIdModal
+        open={modal === 'face'}
+        onClose={close}
+        biometrics={biometrics}
+        canReset={can(user, 'resetBiometrics')}
+        onReset={() => setModal('reset')}
+      />
+      <ApprovalModal
+        open={modal === 'approval'}
+        onClose={close}
+        employee={employee}
+        approval={approval}
+        canReview={canReview}
+        onApprove={() => setModal('approve')}
+        onReject={() => setModal('reject')}
+      />
       <ApproveEmployeeModal employee={modal === 'approve' ? employee : null} onClose={close} />
       <RejectEmployeeDialog employee={modal === 'reject' ? employee : null} onClose={close} />
       <ResetBiometricsDialog employee={modal === 'reset' ? employee : null} onClose={close} />
