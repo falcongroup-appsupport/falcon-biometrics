@@ -463,7 +463,7 @@ export function ApprovalModal({ open, onClose, employee, approval, canReview, on
           {extra && (
             <section className="mt-6 rounded-xl border border-line bg-surface-2/40 p-4">
               <h3 className="mb-3 font-mono text-[11px] font-semibold tracking-widest text-ink-faint uppercase">All approval details</h3>
-              <ObjectDetails data={approval.data} exclude={['id', 'employeeId', 'approvedByName', 'reviewedByName', 'rejectedByName']} format={userFields} />
+              <ObjectDetails data={approval.data} exclude={['id', 'employeeId', 'companyId', 'departmentId', 'approvedByName', 'reviewedByName', 'rejectedByName']} format={userFields} />
             </section>
           )}
         </>
