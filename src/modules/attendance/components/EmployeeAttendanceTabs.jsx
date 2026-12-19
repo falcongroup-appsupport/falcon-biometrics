@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -59,9 +60,10 @@ function HistoryTable({ employeeId, canCancel, onCancelRecord }) {
  */
 export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancelRecord, dayHref, name, employee }) {
   const qc = useQueryClient();
-  const [tab, setTab] = useState('daily');
-  const [date, setDate] = useState(todayISO);
-  const [month, setMonth] = useState(currentMonthISO);
+  // Kept per employee while you move around the app
+  const [tab, setTab] = usePersistentState(`employee.${employeeId}.tab`, 'daily');
+  const [date, setDate] = usePersistentState(`employee.${employeeId}.date`, todayISO);
+  const [month, setMonth] = usePersistentState(`employee.${employeeId}.month`, currentMonthISO);
   const info = employeeInfo(employee, name);
 
   // Reuses the cached summary the tab is already showing (fetchQuery only hits the API when it's stale)

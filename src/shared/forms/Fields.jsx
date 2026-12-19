@@ -44,18 +44,51 @@ export const Input = forwardRef(function Input({ label, required, hint, error, c
   );
 });
 
-export const Textarea = forwardRef(function Textarea({ label, required, hint, error, className, wrapperClassName, ...props }, ref) {
+/**
+ * Multi-line input. Pass `count` (current text) with `minChars` / `maxChars` to show a live
+ * "12 / 255" counter that turns amber below the minimum and red over the maximum.
+ */
+export const Textarea = forwardRef(function Textarea(
+  { label, required, hint, error, className, wrapperClassName, count, minChars, maxChars, ...props },
+  ref,
+) {
   const id = useId();
+  const showCounter = count != null && (minChars || maxChars);
+  const len = String(count ?? '').trim().length;
+  const tooShort = minChars && len > 0 && len < minChars;
+  const tooLong = maxChars && len > maxChars;
   return (
-    <Field id={id} label={label} required={required} hint={hint} error={error} className={wrapperClassName}>
+    <Field id={id} label={label} required={required} hint={showCounter ? undefined : hint} error={showCounter ? undefined : error} className={wrapperClassName}>
       <textarea
         ref={ref}
         id={id}
         aria-invalid={!!error}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={cn(control, 'min-h-20 resize-y py-2', error && 'border-red-500', className)}
+        aria-describedby={[error && `${id}-error`, showCounter && `${id}-count`].filter(Boolean).join(' ') || undefined}
+        className={cn(control, 'min-h-20 resize-y py-2', error && 'border-red-500 focus:border-red-500 focus:ring-red-500/15', className)}
         {...props}
       />
+      {showCounter && (
+        <div className="mt-1 flex items-start justify-between gap-3 text-xs">
+          {error ? (
+            <p id={`${id}-error`} className="text-red-600 dark:text-red-400" role="alert">
+              {error}
+            </p>
+          ) : (
+            <p className="text-ink-faint">{hint ?? (minChars ? `At least ${minChars} characters` : null)}</p>
+          )}
+          <p
+            id={`${id}-count`}
+            className={cn(
+              'tabular shrink-0 font-mono',
+              tooLong ? 'text-red-600 dark:text-red-400' : tooShort ? 'text-amber-600 dark:text-amber-400' : len ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-faint',
+            )}
+            aria-live="polite"
+          >
+            {len}
+            {maxChars ? ` / ${maxChars}` : ''}
+          </p>
+        </div>
+      )}
     </Field>
   );
 });

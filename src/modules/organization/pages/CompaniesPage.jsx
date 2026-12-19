@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { useSearchParams } from 'react-router';
-import { Building2, CheckCircle2, CircleOff, Pencil, Plus, Power } from 'lucide-react';
+import { Building2, CheckCircle2, CircleOff, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatCard } from '@/shared/ui/StatCard';
 import { Card, CardHeader } from '@/shared/ui/Card';
@@ -30,9 +31,9 @@ const TABS = [
 export default function CompaniesPage() {
   const { user } = useAuth();
   const canWrite = can(user, 'organizationWrite');
-  const [tab, setTab] = useState('ALL');
-  const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(0);
+  const [tab, setTab] = usePersistentState('companies.tab', 'ALL');
+  const [keyword, setKeyword] = usePersistentState('companies.keyword', '');
+  const [page, setPage] = usePersistentState('companies.page', 0);
   const [editing, setEditing] = useState(null);
   const [toggleTarget, setToggleTarget] = useState(null);
 
@@ -142,15 +143,30 @@ export default function CompaniesPage() {
           description="Falcon Group companies that employees are assigned to."
           chip={`${paged.total} companies`}
           actions={
-            <SearchInput
-              value={keyword}
-              onChange={(v) => {
-                setKeyword(v);
-                setPage(0);
-              }}
-              placeholder="Search companies"
-              className="w-full sm:w-72"
-            />
+            <>
+              <SearchInput
+                value={keyword}
+                onChange={(v) => {
+                  setKeyword(v);
+                  setPage(0);
+                }}
+                placeholder="Search companies"
+                className="w-full sm:w-72"
+              />
+              <Button
+                variant="secondary"
+                icon={RotateCcw}
+                disabled={!(tab !== 'ALL' || keyword)}
+                title="Clear all filters"
+                onClick={() => {
+                  setTab('ALL');
+                  setKeyword('');
+                  setPage(0);
+                }}
+              >
+                Reset
+              </Button>
+            </>
           }
         />
         <DataTable

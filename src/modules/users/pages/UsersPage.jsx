@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, ShieldCheck, UserCog, UserRound, Users } from 'lucide-react';
+import { Plus, RotateCcw, ShieldCheck, UserCog, UserRound, Users } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatCard } from '@/shared/ui/StatCard';
 import { Card, CardHeader } from '@/shared/ui/Card';
@@ -21,9 +22,9 @@ import { CreateUserModal } from '../components/CreateUserModal';
 const ROLE_TONE = { ADMIN: 'brand', HR: 'info', EMPLOYEE: 'neutral' };
 
 export default function UsersPage() {
-  const [role, setRole] = useState('ALL');
-  const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(0);
+  const [role, setRole] = usePersistentState('users.role', 'ALL');
+  const [keyword, setKeyword] = usePersistentState('users.keyword', '');
+  const [page, setPage] = usePersistentState('users.page', 0);
   const [creating, setCreating] = useState(false);
 
   const { data = [], isLoading, error, refetch } = useQuery({ queryKey: ['users'], queryFn: () => fetchAllPages(usersApi.list) });
@@ -106,15 +107,30 @@ export default function UsersPage() {
           description="Who can sign in, and with which role."
           chip={`${paged.total} users`}
           actions={
-            <SearchInput
-              value={keyword}
-              onChange={(v) => {
-                setKeyword(v);
-                setPage(0);
-              }}
-              placeholder="Search name or username"
-              className="w-full sm:w-72"
-            />
+            <>
+              <SearchInput
+                value={keyword}
+                onChange={(v) => {
+                  setKeyword(v);
+                  setPage(0);
+                }}
+                placeholder="Search name or username"
+                className="w-full sm:w-72"
+              />
+              <Button
+                variant="secondary"
+                icon={RotateCcw}
+                disabled={!(role !== 'ALL' || keyword)}
+                title="Clear all filters"
+                onClick={() => {
+                  setRole('ALL');
+                  setKeyword('');
+                  setPage(0);
+                }}
+              >
+                Reset
+              </Button>
+            </>
           }
         />
         <DataTable

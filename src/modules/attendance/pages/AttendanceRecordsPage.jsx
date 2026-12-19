@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { Link, useSearchParams } from 'react-router';
 import {
   Activity,
@@ -59,6 +60,7 @@ import {
 } from '../components/attendanceColumns';
 
 const MISSED = 'MISSED_CHECKOUT';
+const DEFAULT_SORT = { by: 'attendanceTime', direction: 'DESC' };
 
 const initialFilters = () => ({
   companyId: '',
@@ -88,12 +90,13 @@ const cutoffLabel = (hhmm) => {
 export default function AttendanceRecordsPage() {
   const { user } = useAuth();
   const now = useNow();
-  const [recordStatus, setRecordStatus] = useState('ALL');
-  const [filters, setFilters] = useState(initialFilters);
-  const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(PAGE_SIZE);
-  const [sort, setSort] = useState({ by: 'attendanceTime', direction: 'DESC' });
+  // Filters are kept when you leave the page and come back — only "Reset" clears them
+  const [recordStatus, setRecordStatus] = usePersistentState('attendance.status', 'ALL');
+  const [filters, setFilters] = usePersistentState('attendance.filters', initialFilters);
+  const [keyword, setKeyword] = usePersistentState('attendance.keyword', '');
+  const [page, setPage] = usePersistentState('attendance.page', 0);
+  const [size, setSize] = usePersistentState('attendance.size', PAGE_SIZE);
+  const [sort, setSort] = usePersistentState('attendance.sort', DEFAULT_SORT);
   const [cutoff, setCutoffState] = useState(readCutoff);
   // Open record lives in the URL (?record=ID) so a record can be linked/shared — loaded via GET /records/{id}
   const [searchParams, setSearchParams] = useSearchParams();
@@ -211,6 +214,7 @@ export default function AttendanceRecordsPage() {
     setFilters(initialFilters());
     setKeyword('');
     setRecordStatus('ALL');
+    setSort(DEFAULT_SORT);
     setPage(0);
   };
 

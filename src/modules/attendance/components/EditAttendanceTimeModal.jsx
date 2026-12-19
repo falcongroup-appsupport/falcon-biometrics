@@ -15,13 +15,14 @@ import { useEditAttendanceTime } from '../hooks/useAttendance';
 import { EDIT_REASONS } from '../constants/manualAttendance';
 import { AttendancePhoto } from './AttendancePhoto';
 import { QuickChips } from './QuickChips';
+import { REASON_MAX, REASON_MIN, reasonSchema } from '@/shared/forms/validation';
 
 const schema = z.object({
   attendanceTime: z
     .string()
     .min(1, 'Date and time are required')
     .refine((v) => (parseDate(v) ?? 0) <= new Date(), 'Attendance time cannot be in the future'),
-  reason: z.string().trim().min(3, 'Reason is required').max(255, 'Keep the reason under 255 characters'),
+  reason: reasonSchema('Reason'),
 });
 
 /** "yyyy-MM-ddTHH:mm" ± days, keeping the clock time */
@@ -40,6 +41,7 @@ export function EditAttendanceTimeModal({ record, open, onClose, defaults }) {
 
   const { register, control, handleSubmit, reset, setValue, getValues, setError, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
+    mode: 'onTouched',
     defaultValues: { attendanceTime: '', reason: '' },
   });
   const reason = useWatch({ control, name: 'reason' });
@@ -165,6 +167,9 @@ export function EditAttendanceTimeModal({ record, open, onClose, defaults }) {
               placeholder="Pick a reason below or type one"
               error={errors.reason?.message}
               {...register('reason')}
+              count={reason}
+              minChars={REASON_MIN}
+              maxChars={REASON_MAX}
             />
             <QuickChips label="Quick reasons" options={EDIT_REASONS} value={reason} onPick={(v) => set('reason', v)} />
           </div>

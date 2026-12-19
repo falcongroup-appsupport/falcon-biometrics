@@ -169,11 +169,12 @@ const rangeLabel = (mode, from, to) => {
 };
 
 /**
- * Day | Week | Month | Custom  ·  ‹ 14 – 20 Dec 2026 ›  ·  Today
+ * Day | Week | Month | Custom  ·  ‹ 14 – 20 Dec 2026 ›  ·  (This week) · Today · Yesterday
  * onChange({ from, to }). In Custom mode the two dates are picked separately.
  */
 export function DateRangeNavigator({ from, to, onChange, className }) {
   const today = todayISO();
+  const yesterday = iso(addDays(parseISO(today), -1));
   const [mode, setMode] = useState(() => rangeMode(from, to));
 
   // Follow outside changes (e.g. "Reset filters" back to today) when they match a preset
@@ -244,16 +245,29 @@ export function DateRangeNavigator({ from, to, onChange, className }) {
         </div>
       )}
 
-      <QuickChip
-        active={current}
-        onClick={() => {
-          const m = mode === 'custom' ? 'day' : mode;
-          setMode(m);
-          onChange(rangeFor(m, today));
-        }}
-      >
-        {mode === 'week' ? 'This week' : mode === 'month' ? 'This month' : 'Today'}
-      </QuickChip>
+      {/* Quick picks — Today / Yesterday always (they switch to Day), plus This week / This month in those modes */}
+      <div className="flex flex-wrap gap-1.5">
+        {(mode === 'week' || mode === 'month') && (
+          <QuickChip active={current} onClick={() => onChange(rangeFor(mode, today))}>
+            {mode === 'week' ? 'This week' : 'This month'}
+          </QuickChip>
+        )}
+        {[
+          ['Today', today],
+          ['Yesterday', yesterday],
+        ].map(([label, day]) => (
+          <QuickChip
+            key={label}
+            active={from === day && to === day}
+            onClick={() => {
+              setMode('day');
+              onChange({ from: day, to: day });
+            }}
+          >
+            {label}
+          </QuickChip>
+        ))}
+      </div>
     </div>
   );
 }

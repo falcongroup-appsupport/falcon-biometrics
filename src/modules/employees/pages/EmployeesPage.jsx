@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { useNavigate, useSearchParams } from 'react-router';
-import { BadgeCheck, ChevronRight, RotateCw, Users, XCircle } from 'lucide-react';
+import { BadgeCheck, ChevronRight, RotateCcw, RotateCw, Users, XCircle } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Card, CardHeader } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -24,13 +25,27 @@ const STATUS_TABS = [
 
 export default function EmployeesPage() {
   const navigate = useNavigate();
-  const [status, setStatus] = useState('ALL');
+  const [status, setStatus] = usePersistentState('employees.status', 'ALL');
   // ?q= comes from the search palette (Ctrl/⌘ + K)
   const [searchParams] = useSearchParams();
-  const [keyword, setKeyword] = useState(() => searchParams.get('q') ?? '');
-  const [companyId, setCompanyId] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
-  const [page, setPage] = useState(0);
+  const [keyword, setKeyword] = usePersistentState('employees.keyword', '');
+  const [companyId, setCompanyId] = usePersistentState('employees.companyId', '');
+  const [departmentId, setDepartmentId] = usePersistentState('employees.departmentId', '');
+  const [page, setPage] = usePersistentState('employees.page', 0);
+  const q = searchParams.get('q');
+  useEffect(() => {
+    if (q != null) {
+      setKeyword(q);
+      setPage(0);
+    }
+  }, [q, setKeyword, setPage]);
+  const resetFilters = () => {
+    setStatus('ALL');
+    setKeyword('');
+    setCompanyId('');
+    setDepartmentId('');
+    setPage(0);
+  };
   const [approveTarget, setApproveTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
 
@@ -103,8 +118,8 @@ export default function EmployeesPage() {
       <Tabs tabs={STATUS_TABS} value={status} onChange={resetPage(setStatus)} className="mb-4 w-fit max-w-full" />
 
       <Card className="mb-6 p-4">
-        <div className="grid gap-3  sm:grid-cols-2 lg:grid-cols-4">
-          <SearchInput value={keyword} onChange={resetPage(setKeyword)} placeholder="Search name, employee code or registration ID" className="lg:col-span-2" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <SearchInput value={keyword} onChange={resetPage(setKeyword)} placeholder="Search name, employee code or registration ID" className="sm:col-span-2 lg:col-span-1" />
           <Select
             aria-label="Company"
             placeholder="All companies"
@@ -123,6 +138,9 @@ export default function EmployeesPage() {
             value={departmentId}
             onChange={(e) => resetPage(setDepartmentId)(e.target.value)}
           />
+          <Button variant="secondary" icon={RotateCcw} onClick={resetFilters} disabled={!(status !== 'ALL' || keyword || companyId || departmentId)} title="Clear all filters">
+            Reset
+          </Button>
         </div>
       </Card>
 

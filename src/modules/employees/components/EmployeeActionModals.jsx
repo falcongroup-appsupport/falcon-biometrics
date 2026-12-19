@@ -13,12 +13,13 @@ import { companyIdOf, departmentIdOf, employeeCode, employeeName } from '@/share
 import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
 import { useApproveEmployee, useBiometricStatus, useRejectEmployee, useResetBiometrics } from '../hooks/useEmployees';
 import { BiometricChecks, migrationState } from './BiometricStatusCard';
+import { REASON_MAX, REASON_MIN, reasonSchema } from '@/shared/forms/validation';
 
 const approveSchema = z.object({
   companyId: z.string().min(1, 'Select a company'),
   departmentId: z.string().min(1, 'Select a department'),
   designation: z.string().trim().min(1, 'Designation is required'),
-  remarks: z.string().trim().optional(),
+  remarks: reasonSchema('Remarks'),
   identityVerified: z.literal(true, { error: 'Confirm the identity has been verified' }),
 });
 
@@ -30,10 +31,12 @@ export function ApproveEmployeeModal({ employee, onClose }) {
 
   const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(approveSchema),
+    mode: 'onTouched',
     defaultValues: { companyId: '', departmentId: '', designation: '', remarks: '', identityVerified: false },
   });
 
   const companyId = useWatch({ control, name: 'companyId' });
+  const remarks = useWatch({ control, name: 'remarks' });
   const departments = useDepartmentOptions(companyId, { activeOnly: true });
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function ApproveEmployeeModal({ employee, onClose }) {
           companyId: Number(v.companyId),
           departmentId: Number(v.departmentId),
           designation: v.designation.trim(),
-          remarks: v.remarks?.trim() || undefined,
+          remarks: v.remarks.trim(),
           identityVerified: true,
         },
       },
@@ -105,7 +108,17 @@ export function ApproveEmployeeModal({ employee, onClose }) {
               />
             </div>
             <Input label="Designation" required placeholder="e.g. Application Support Engineer" error={errors.designation?.message} {...register('designation')} />
-            <Textarea label="Remarks" rows={2} placeholder="e.g. Employee identity verified" {...register('remarks')} />
+            <Textarea
+              label="Remarks"
+              required
+              rows={2}
+              placeholder="e.g. Employee identity verified"
+              error={errors.remarks?.message}
+              count={remarks}
+              minChars={REASON_MIN}
+              maxChars={REASON_MAX}
+              {...register('remarks')}
+            />
             <Checkbox
               label="Identity verified"
               description="I have verified this person's identity against the registered face templates."

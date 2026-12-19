@@ -3,10 +3,11 @@ import { AlertTriangle } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { Textarea } from '@/shared/forms/Fields';
+import { REASON_MAX, REASON_MIN, reasonError as checkReason } from '@/shared/forms/validation';
 
 /**
  * Confirmation pop-up used for every status change / destructive action.
- * With `reasonLabel`, a reason is collected and passed to onConfirm(reason).
+ * With `reasonLabel`, a reason is collected (required, at least 5 characters) and passed to onConfirm(reason).
  */
 export function ConfirmDialog({
   open,
@@ -32,11 +33,12 @@ export function ConfirmDialog({
   }, [open]);
 
   const needsReason = Boolean(reasonLabel);
-  const reasonError = needsReason && touched && !reason.trim() ? 'A reason is required' : undefined;
+  const problem = needsReason ? checkReason(reason, reasonLabel) : undefined;
+  const reasonError = touched ? problem : undefined;
 
   const submit = () => {
     setTouched(true);
-    if (needsReason && !reason.trim()) return;
+    if (problem) return;
     onConfirm?.(reason.trim());
   };
 
@@ -78,8 +80,11 @@ export function ConfirmDialog({
               value={reason}
               placeholder={reasonPlaceholder}
               onChange={(e) => setReason(e.target.value)}
-              onBlur={() => setTouched(true)}
+              onBlur={() => reason && setTouched(true)}
               error={reasonError}
+              count={reason}
+              minChars={REASON_MIN}
+              maxChars={REASON_MAX}
             />
           )}
         </div>

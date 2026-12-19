@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { useSearchParams } from 'react-router';
-import { CheckCircle2, CircleOff, Network, Pencil, Plus, Power } from 'lucide-react';
+import { CheckCircle2, CircleOff, Network, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { StatCard } from '@/shared/ui/StatCard';
 import { Card, CardHeader } from '@/shared/ui/Card';
@@ -30,10 +31,10 @@ const TABS = [
 export default function DepartmentsPage() {
   const { user } = useAuth();
   const canWrite = can(user, 'organizationWrite');
-  const [tab, setTab] = useState('ALL');
-  const [keyword, setKeyword] = useState('');
-  const [companyId, setCompanyId] = useState('');
-  const [page, setPage] = useState(0);
+  const [tab, setTab] = usePersistentState('departments.tab', 'ALL');
+  const [keyword, setKeyword] = usePersistentState('departments.keyword', '');
+  const [companyId, setCompanyId] = usePersistentState('departments.companyId', '');
+  const [page, setPage] = usePersistentState('departments.page', 0);
   const [editing, setEditing] = useState(null);
   const [toggleTarget, setToggleTarget] = useState(null);
 
@@ -144,7 +145,7 @@ export default function DepartmentsPage() {
       />
 
       <Card className="mb-6 p-4">
-        <div className="grid gap-3  sm:grid-cols-2 lg:max-w-2xl">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:max-w-3xl">
           <SearchInput
             value={keyword}
             onChange={(v) => {
@@ -163,6 +164,14 @@ export default function DepartmentsPage() {
               setPage(0);
             }}
           />
+          <Button variant="secondary" icon={RotateCcw} onClick={() => {
+              setTab('ALL');
+              setKeyword('');
+              setCompanyId('');
+              setPage(0);
+            }} disabled={!(tab !== 'ALL' || keyword || companyId)} title="Clear all filters">
+            Reset
+          </Button>
         </div>
       </Card>
 

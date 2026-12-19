@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { BadgeCheck, ClipboardCheck, ExternalLink, RotateCw, XCircle } from 'lucide-react';
@@ -19,7 +20,7 @@ import { ApproveEmployeeModal, RejectEmployeeDialog } from '../components/Employ
 
 export default function ApprovalsPage() {
   const { data = [], isLoading, isFetching, error, refetch } = usePendingEmployees();
-  const [page, setPage] = useState(0);
+  const [page, setPage] = usePersistentState('approvals.page', 0);
   const [approveTarget, setApproveTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
 

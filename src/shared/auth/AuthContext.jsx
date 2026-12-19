@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '@/modules/auth/api/authApi';
 import { tokenStorage, AUTH_EXPIRED_EVENT } from './tokenStorage';
+import { clearPersistentState } from '@/shared/hooks/usePersistentState';
 
 const AuthContext = createContext(null);
 
@@ -14,6 +15,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     tokenStorage.clear();
+    clearPersistentState(); // saved page filters belong to this user
     setUser(null);
     setStatus('anonymous');
     queryClient.clear();

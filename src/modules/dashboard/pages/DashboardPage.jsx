@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { usePersistentState } from '@/shared/hooks/usePersistentState';
 import { useSearchParams } from 'react-router';
-import { Activity, ClipboardCheck, LogOut, RotateCw, UserCheck, UserX } from 'lucide-react';
+import { Activity, ClipboardCheck, LogOut, RotateCcw, RotateCw, UserCheck, UserX } from 'lucide-react';
 import { PageHeader, SectionHeading } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -30,15 +30,25 @@ const greeting = () => {
 export default function DashboardPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const date = searchParams.get('date') || todayISO();
-  const [companyId, setCompanyId] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
+  const [savedDate, setSavedDate] = usePersistentState('dashboard.date', null);
+  const date = searchParams.get('date') || savedDate || todayISO();
+  const [companyId, setCompanyId] = usePersistentState('dashboard.companyId', '');
+  const [departmentId, setDepartmentId] = usePersistentState('dashboard.departmentId', '');
 
   const data = useDashboardData({ date, companyId, departmentId });
   const { loading, isToday } = data;
   const firstName = (user?.fullName || user?.username || '').split(' ')[0];
 
-  const setDate = (d) => setSearchParams(d === todayISO() ? {} : { date: d }, { replace: true });
+  const setDate = (d) => {
+    setSavedDate(d === todayISO() ? null : d);
+    setSearchParams(d === todayISO() ? {} : { date: d }, { replace: true });
+  };
+  const resetFilters = () => {
+    setDate(todayISO());
+    setCompanyId('');
+    setDepartmentId('');
+  };
+  const dirty = date !== todayISO() || !!companyId || !!departmentId;
   const presentCount = data.present.length;
 
   return (
@@ -97,6 +107,9 @@ export default function DashboardPage() {
             onChange={(e) => setDepartmentId(e.target.value)}
             wrapperClassName="w-full sm:w-52"
           />
+          <Button variant="secondary" icon={RotateCcw} onClick={resetFilters} disabled={!dirty} title="Clear all filters" className="sm:ml-auto">
+            Reset
+          </Button>
         </div>
       </Card>
 

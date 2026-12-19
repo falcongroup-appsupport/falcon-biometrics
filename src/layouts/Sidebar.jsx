@@ -184,12 +184,12 @@ function SidebarContent({ collapsed = false, onNavigate, onHover }) {
                         >
                           {({ isActive }) => (
                             <>
-                              {isActive && (
+                              {/* {isActive && (
                                 <motion.span
                                   layoutId="sidebar-active"
                                   className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-lime-signal"
                                 />
-                              )}
+                              )} */}
                               <span className="relative">
                                 <Icon className={cn(collapsed ? 'size-5' : 'size-4', isActive ? 'text-white' : 'text-white/60 group-hover:text-white/90')} aria-hidden="true" />
                                 {collapsed && badge === 'pending' && <PendingBadge collapsed />}
