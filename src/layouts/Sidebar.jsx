@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, ChevronsUpDown, LogOut, Moon, ScanFace, Sun, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronsUpDown, Lock, LogOut, Moon, Sun, UserRound, X } from 'lucide-react';
+import { FalconLogo } from '@/shared/ui/FalconLogo';
 import { NAV_GROUPS } from './navConfig';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
@@ -101,7 +102,11 @@ function SidebarContent({ collapsed = false, onNavigate, onHover }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [closed, setClosed] = useState(readClosed);
-  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => can(user, i.permission)) })).filter((g) => g.items.length);
+  // Every page is listed; ones this role can't open get a lock (and open the "No access" screen)
+  const groups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.map((i) => ({ ...i, locked: !can(user, i.permission) })).filter((i) => !(i.locked && i.hideWhenLocked)),
+  })).filter((g) => g.items.length);
 
   const toggleGroup = (label) =>
     setClosed((prev) => {
@@ -121,9 +126,7 @@ function SidebarContent({ collapsed = false, onNavigate, onHover }) {
       {/* Brand */}
       <div className={cn('flex h-[72px] shrink-0 items-center border-b border-sidebar-line', collapsed ? 'justify-center px-0' : 'gap-3 px-5')}>
         <Link to="/" onClick={onNavigate} className="flex min-w-0 items-center gap-3" aria-label="Falcon Biometrics home">
-          <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-brand-600 text-lime-signal ring-4 ring-white/5">
-            <ScanFace className="size-5" aria-hidden="true" />
-          </span>
+          <FalconLogo className="size-10 ring-4 ring-white/10" alt="" />
           {!collapsed && (
             <span className="min-w-0 leading-none">
               <span className="block font-display text-xl font-bold tracking-tight text-white">Falcon</span>
@@ -163,39 +166,50 @@ function SidebarContent({ collapsed = false, onNavigate, onHover }) {
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.18 }}
                   >
-                    {group.items.map(({ to, label, icon: Icon, badge }) => (
+                    {group.items.map(({ to, label, icon: Icon, badge, locked }) => (
                       <li key={to}>
                         <NavLink
                           to={to}
                           onClick={onNavigate}
-                          aria-label={collapsed ? label : undefined}
-                          onMouseEnter={collapsed ? (e) => onHover?.(label, e.currentTarget.getBoundingClientRect()) : undefined}
+                          aria-label={collapsed || locked ? `${label}${locked ? ' (no access)' : ''}` : undefined}
+                          title={locked && !collapsed ? `${label} — you don't have access` : undefined}
+                          onMouseEnter={collapsed ? (e) => onHover?.(locked ? `${label} · no access` : label, e.currentTarget.getBoundingClientRect()) : undefined}
                           onMouseLeave={collapsed ? () => onHover?.(null) : undefined}
-                          onFocus={collapsed ? (e) => onHover?.(label, e.currentTarget.getBoundingClientRect()) : undefined}
+                          onFocus={collapsed ? (e) => onHover?.(locked ? `${label} · no access` : label, e.currentTarget.getBoundingClientRect()) : undefined}
                           onBlur={collapsed ? () => onHover?.(null) : undefined}
                           className={({ isActive }) =>
                             cn(
                               'group relative flex items-center rounded-lg text-[14px] transition-colors',
                               'focus-visible:ring-2 focus-visible:ring-lime-signal/60 focus-visible:outline-none',
                               collapsed ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5',
-                              isActive ? 'bg-brand-600 font-medium text-white shadow-sm shadow-black/20' : 'text-white/75 hover:bg-white/[0.06] hover:text-white',
+                              isActive
+                                ? locked
+                                  ? 'bg-white/[0.08] font-medium text-white/80'
+                                  : 'bg-brand-600 font-medium text-white shadow-sm shadow-black/20'
+                                : locked
+                                  ? 'text-white/40 hover:bg-white/[0.04] hover:text-white/60'
+                                  : 'text-white/75 hover:bg-white/[0.06] hover:text-white',
                             )
                           }
                         >
                           {({ isActive }) => (
                             <>
-                              {/* {isActive && (
+                              {/* {isActive && !locked && (
                                 <motion.span
                                   layoutId="sidebar-active"
                                   className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-lime-signal"
                                 />
                               )} */}
                               <span className="relative">
-                                <Icon className={cn(collapsed ? 'size-5' : 'size-4', isActive ? 'text-white' : 'text-white/60 group-hover:text-white/90')} aria-hidden="true" />
-                                {collapsed && badge === 'pending' && <PendingBadge collapsed />}
+                                <Icon className={cn(collapsed ? 'size-5' : 'size-4', isActive ? 'text-white' : locked ? 'text-white/35' : 'text-white/60 group-hover:text-white/90')} aria-hidden="true" />
+                                {collapsed && badge === 'pending' && !locked && <PendingBadge collapsed />}
+                                {collapsed && locked && (
+                                  <Lock className="absolute -right-1.5 -bottom-1 size-3 rounded-sm bg-sidebar text-white/60" aria-hidden="true" />
+                                )}
                               </span>
                               {!collapsed && <span className="truncate">{label}</span>}
-                              {!collapsed && badge === 'pending' && <PendingBadge />}
+                              {!collapsed && badge === 'pending' && !locked && <PendingBadge />}
+                              {!collapsed && locked && <Lock className="ml-auto size-3.5 shrink-0 text-white/40" aria-hidden="true" />}
                             </>
                           )}
                         </NavLink>

@@ -113,7 +113,7 @@ export function Topbar({ onMenu, onSearch, onQuickAction, collapsed, onToggleSid
           aria-label="Search pages and employees"
         >
           <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 text-left">Search workspace</span>
+          <span className="flex-1 truncate text-left whitespace-nowrap">Search workspace</span>
           <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">{isMac ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
         <button type="button" onClick={onSearch} className={cn(iconBtn, 'md:hidden')} aria-label="Search">
@@ -132,7 +132,7 @@ export function Topbar({ onMenu, onSearch, onQuickAction, collapsed, onToggleSid
                 className="flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-3 text-sm font-semibold text-white shadow-sm shadow-brand-900/20 transition-colors hover:bg-brand-700 focus-visible:ring-4 focus-visible:ring-brand-500/30 focus-visible:outline-none sm:px-4"
               >
                 <Plus className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Quick Add</span>
+                <span className="hidden whitespace-nowrap sm:inline">Quick Add</span>
               </button>
             )}
           >

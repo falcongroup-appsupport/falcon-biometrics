@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, CircleSlash, ClipboardCopy, Eye, Loader2, Play, Smartphone, TriangleAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleSlash, ClipboardCopy, Eye, Gauge, Hourglass, Loader2, Play, Sigma, Smartphone, Timer, TriangleAlert, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/shared/api/axiosInstance';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -60,6 +60,41 @@ const trim = (value, depth = 0) => {
 
 const resolve = (v, ctx) => (typeof v === 'function' ? v(ctx) : v);
 
+/* ── timing ────────────────────────────────────────────── */
+
+/** 845 ms · 3.42 s · 1 m 04 s */
+const fmtMs = (ms) => {
+  if (ms == null || Number.isNaN(ms)) return '—';
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(2)} s`;
+  const m = Math.floor(ms / 60_000);
+  return `${m} m ${String(Math.round((ms % 60_000) / 1000)).padStart(2, '0')} s`;
+};
+
+/** Slow responses stand out in the Time column */
+const msTone = (ms) => (ms >= 3000 ? 'text-red-600 dark:text-red-400' : ms >= 1000 ? 'text-amber-700 dark:text-amber-400' : 'text-ink-muted');
+
+function TimeTile({ icon: Icon, label, value, hint, tone = 'brand' }) {
+  const tones = {
+    brand: 'bg-brand-600/10 text-brand-700 dark:text-brand-300',
+    sky: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+    amber: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+    ink: 'bg-ink/[0.06] text-ink-muted',
+  };
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-4">
+      <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', tones[tone])}>
+        <Icon className="size-[18px]" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="font-mono text-[10px] font-semibold tracking-widest text-ink-faint uppercase">{label}</p>
+        <p className="tabular mt-0.5 font-display text-xl font-bold text-ink">{value}</p>
+        {hint && <p className="mt-0.5 truncate text-xs text-ink-muted" title={hint}>{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
 /* ── page ──────────────────────────────────────────────── */
 
 const STATUS_ICON = {
@@ -75,10 +110,13 @@ export default function ApiCheckPage() {
   const [results, setResults] = useState({});
   const [running, setRunning] = useState(false);
   const [viewing, setViewing] = useState(null);
+  const [wallMs, setWallMs] = useState(null);
 
   const run = async () => {
     setRunning(true);
     setResults({});
+    setWallMs(null);
+    const runStarted = performance.now();
     const ctx = {};
     for (let i = 0; i < reads.length; i += 1) {
       const check = reads[i];
@@ -164,17 +202,41 @@ export default function ApiCheckPage() {
         }));
       }
     }
+    setWallMs(Math.round(performance.now() - runStarted));
     setRunning(false);
   };
 
   const counts = Object.values(results).reduce((acc, r) => ({ ...acc, [r.state]: (acc[r.state] ?? 0) + 1 }), {});
   const done = Object.values(results).filter((r) => r.state !== 'running').length;
 
+  // Sum of all response times — overall and per section
+  const timing = useMemo(() => {
+    const timed = reads.map((c, i) => ({ check: c, r: results[i] })).filter(({ r }) => typeof r?.ms === 'number');
+    const total = timed.reduce((sum, { r }) => sum + r.ms, 0);
+    const slowest = timed.reduce((top, t) => (!top || t.r.ms > top.r.ms ? t : top), null);
+    const fastest = timed.reduce((low, t) => (!low || t.r.ms < low.r.ms ? t : low), null);
+    const bySection = {};
+    for (const { check, r } of timed) {
+      const sec = (bySection[check.section] ??= { ms: 0, count: 0 });
+      sec.ms += r.ms;
+      sec.count += 1;
+    }
+    return { count: timed.length, total, avg: timed.length ? total / timed.length : null, slowest, fastest, bySection };
+  }, [reads, results]);
+
   const copyReport = async () => {
     const report = {
       baseURL: import.meta.env.VITE_API_BASE_URL || window.location.origin,
       ranAt: new Date().toISOString(),
-      summary: counts,
+      summary: {
+        ...counts,
+        timedRequests: timing.count,
+        totalMs: timing.total,
+        averageMs: timing.avg != null ? Math.round(timing.avg) : undefined,
+        slowest: timing.slowest ? { endpoint: timing.slowest.check.name, ms: timing.slowest.r.ms } : undefined,
+        runMs: wallMs ?? undefined,
+        bySectionMs: Object.fromEntries(Object.entries(timing.bySection).map(([k, v]) => [k, v.ms])),
+      },
       results: reads.map((c, i) => {
         const r = results[i] ?? {};
         return {
@@ -236,6 +298,26 @@ export default function ApiCheckPage() {
         </div>
       )}
 
+      {timing.count > 0 && (
+        <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <TimeTile
+            icon={Sigma}
+            label="Total time"
+            value={fmtMs(timing.total)}
+            hint={`Sum of ${timing.count} response${timing.count === 1 ? '' : 's'}${running ? ' · running…' : ''}`}
+          />
+          <TimeTile icon={Gauge} tone="sky" label="Average" value={fmtMs(timing.avg)} hint={timing.fastest && `Fastest ${fmtMs(timing.fastest.r.ms)} · ${timing.fastest.check.name}`} />
+          <TimeTile icon={Hourglass} tone="amber" label="Slowest" value={fmtMs(timing.slowest?.r.ms)} hint={timing.slowest?.check.name} />
+          <TimeTile
+            icon={Timer}
+            tone="ink"
+            label="Run time"
+            value={wallMs != null ? fmtMs(wallMs) : running ? 'Running…' : '—'}
+            hint="Start to finish of the run"
+          />
+        </div>
+      )}
+
       <Card className="overflow-hidden">
         <div className="scrollbar-thin overflow-x-auto">
           <table className="w-full min-w-[920px] text-left text-sm">
@@ -254,8 +336,16 @@ export default function ApiCheckPage() {
                 const sectionRow =
                   check.section !== lastSection ? (
                     <tr key={`s-${check.section}`}>
-                      <td colSpan={7} className="border-b border-line bg-surface-2/30 px-4 py-2 font-display text-xs font-semibold text-ink">
+                      <td colSpan={3} className="border-b border-line bg-surface-2/30 px-4 py-2 font-display text-xs font-semibold text-ink">
                         {check.section}
+                      </td>
+                      <td colSpan={4} className="tabular border-b border-line bg-surface-2/30 px-4 py-2 font-mono text-[11px] whitespace-nowrap text-ink-muted">
+                        {timing.bySection[check.section] && (
+                          <span title={`Sum of ${timing.bySection[check.section].count} response times in ${check.section}`}>
+                            Σ <span className="font-semibold text-ink">{fmtMs(timing.bySection[check.section].ms)}</span> · {timing.bySection[check.section].count} call
+                            {timing.bySection[check.section].count === 1 ? '' : 's'}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ) : null;
@@ -279,7 +369,18 @@ export default function ApiCheckPage() {
                         <span className={cn(r.state === 'fail' ? 'text-red-600 dark:text-red-400' : 'text-ink')}>{r.status}</span>
                       )}
                     </td>
-                    <td className="tabular border-b border-line px-4 py-3 font-mono text-xs whitespace-nowrap text-ink-muted">{r?.ms != null && `${r.ms} ms`}</td>
+                    <td className={cn('tabular border-b border-line px-4 py-3 font-mono text-xs whitespace-nowrap', msTone(r?.ms))}>
+                      {r?.ms != null && (
+                        <>
+                          {fmtMs(r.ms)}
+                          {timing.total > 0 && (
+                            <span className="mt-1 block h-1 w-16 overflow-hidden rounded-full bg-ink/[0.06]" title={`${Math.round((r.ms / timing.total) * 100)}% of total time`}>
+                              <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.max(3, (r.ms / timing.total) * 100)}%` }} />
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </td>
                     <td className="border-b border-line px-4 py-3 text-xs">
                       {r?.shape && (
                         <>
@@ -314,6 +415,25 @@ export default function ApiCheckPage() {
                 ];
               })}
             </tbody>
+            {timing.count > 0 && (
+              <tfoot>
+                <tr className="bg-surface-2/60">
+                  <td />
+                  <td className="px-4 py-3 text-sm font-semibold text-ink">
+                    Total
+                    <span className="ml-2 text-xs font-normal text-ink-muted">
+                      {timing.count} timed request{timing.count === 1 ? '' : 's'}
+                    </span>
+                  </td>
+                  <td />
+                  <td className="tabular px-4 py-3 font-mono text-sm font-bold whitespace-nowrap text-ink">{fmtMs(timing.total)}</td>
+                  <td colSpan={3} className="px-4 py-3 text-xs text-ink-muted">
+                    Average {fmtMs(timing.avg)}
+                    {wallMs != null && <> · run took {fmtMs(wallMs)}</>}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </Card>

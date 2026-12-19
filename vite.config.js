@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      // port: 5174,
+      port: 5173,
       // Optional: proxy /api to the backend in dev to avoid CORS.
       // Set VITE_DEV_PROXY_TARGET and leave VITE_API_BASE_URL empty.
       proxy: proxyTarget ? { '/api': { target: proxyTarget, changeOrigin: true } } : undefined,

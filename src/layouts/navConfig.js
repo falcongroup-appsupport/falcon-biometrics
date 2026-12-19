@@ -13,6 +13,7 @@ import {
 /**
  * Sidebar navigation (collapsible groups). `permission` keys map to ACCESS in shared/auth/roles.js.
  * `description` feeds the search palette; `badge: 'pending'` shows the pending-approvals count.
+ * Items the role can't open are still listed (with a lock) unless `hideWhenLocked`.
  */
 export const NAV_GROUPS = [
   {
@@ -25,7 +26,7 @@ export const NAV_GROUPS = [
     label: 'Attendance',
     items: [
       { to: '/attendance', label: 'Attendance Records', icon: CalendarCheck, permission: 'attendance', description: 'Check-ins, check-outs and missed check-outs' },
-      { to: '/my-attendance', label: 'My Attendance', icon: UserRound, permission: 'myAttendance', description: 'Your hours and history' },
+      { to: '/my-attendance', label: 'My Attendance', icon: UserRound, permission: 'myAttendance', description: 'Your hours and history', hideWhenLocked: true },
     ],
   },
   {

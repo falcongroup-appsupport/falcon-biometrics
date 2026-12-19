@@ -39,6 +39,7 @@ import { AttendancePhoto, PhotoMeta } from './AttendancePhoto';
 import { AttendanceMap, toMapPoints } from './AttendanceMap';
 import { useAttendanceRecord } from '../hooks/useAttendance';
 import { EditAttendanceTimeModal } from './EditAttendanceTimeModal';
+import { useUserName } from '@/modules/users/hooks/useUserName';
 
 /** Section card: tinted icon + title, then content */
 const Section = ({ title, icon: Icon, tone = 'brand', children, aside }) => (
@@ -88,6 +89,7 @@ const mono = (v) => (v ? <span className="font-mono text-xs break-all">{v}</span
  */
 export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecord, canCancel, canEdit = true, hideDayLink = false }) {
   const { user } = useAuth();
+  const nameOf = useUserName();
   const [editing, setEditing] = useState(false);
   const fresh = useAttendanceRecord(initial?.id);
   const isFullRow = !!initial?.attendanceType;
@@ -230,6 +232,9 @@ export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecor
                 rows={[
                   { label: 'Reason', value: record.reason || '—' },
                   { label: 'Edited at', value: formatDateTime(record.updatedAt) },
+                  ...(record.editedByName || record.editedBy || record.updatedBy
+                    ? [{ label: 'Edited by', value: nameOf(record.editedByName || record.editedBy || record.updatedBy) }]
+                    : []),
                 ]}
               />
             </Section>
@@ -241,7 +246,7 @@ export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecor
                 rows={[
                   { label: 'Reason', value: record.cancellationReason || '—' },
                   { label: 'Cancelled at', value: formatDateTime(record.cancelledAt) },
-                  { label: 'Cancelled by', value: record.cancelledByName || record.cancelledBy || '—' },
+                  { label: 'Cancelled by', value: nameOf(record.cancelledByName || record.cancelledBy) },
                 ]}
               />
             </Section>

@@ -15,11 +15,14 @@ export function KeyValueGrid({ rows, columns = 2, className }) {
   );
 }
 
-/** Generic renderer for objects whose shape the API spec doesn't define */
-export function ObjectDetails({ data, exclude = [], columns = 2 }) {
+/**
+ * Generic renderer for objects whose shape the API spec doesn't define.
+ * `format` overrides the display of chosen keys, e.g. { approvedBy: (v) => nameOf(v) }.
+ */
+export function ObjectDetails({ data, exclude = [], columns = 2, format = {} }) {
   if (!data || typeof data !== 'object') return null;
   const rows = Object.entries(data)
     .filter(([k, v]) => !exclude.includes(k) && isPrimitive(v))
-    .map(([k, v]) => ({ label: humanize(k), value: displayValue(k, v) }));
+    .map(([k, v]) => ({ label: humanize(k), value: format[k] ? format[k](v) : displayValue(k, v) }));
   return <KeyValueGrid rows={rows} columns={columns} />;
 }

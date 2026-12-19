@@ -4,7 +4,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Info, Lock, Moon, ScanFace, Sun, User } from 'lucide-react';
+import { Eye, EyeOff, Info, Lock, Moon, Sun, User } from 'lucide-react';
+import { FalconLogo } from '@/shared/ui/FalconLogo';
 import { toast } from 'sonner';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { homePathFor } from '@/shared/auth/roles';
@@ -18,25 +19,14 @@ const schema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-/**
- * Brand mark. Put the Falcon Group logo at public/falcon-logo.png (or .svg — update LOGO_SRC)
- * and it's used automatically; until then a wordmark is shown.
- */
-const LOGO_SRC = '/falcon-logo.png';
-
+/** Brand mark: Falcon Group icon + wordmark */
 function BrandMark() {
-  const [logoOk, setLogoOk] = useState(true);
-  if (logoOk) {
-    return <img src={LOGO_SRC} alt="Falcon Group of Companies" className="h-10 w-auto" onError={() => setLogoOk(false)} />;
-  }
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="grid size-10 place-items-center rounded-xl bg-brand-600 text-white shadow-lg shadow-brand-600/25">
-        <ScanFace className="size-5" aria-hidden="true" />
-      </span>
+    <div className="flex items-center gap-3">
+      <FalconLogo className="size-12 rounded-2xl p-2 shadow-lg" alt="" />
       <div className="leading-none">
-        <p className="font-display text-lg font-bold tracking-[0.18em] text-white">FALCON</p>
-        <p className="mt-1 text-[9px] font-semibold tracking-[0.14em] text-lime-signal uppercase">Group of Companies</p>
+        <p className="font-display text-xl font-bold tracking-[0.18em] text-white">FALCON</p>
+        <p className="mt-1.5 text-[10px] font-semibold tracking-[0.14em] text-lime-signal uppercase">Group of Companies</p>
       </div>
     </div>
   );
@@ -135,7 +125,7 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-full overflow-hidden bg-sidebar">
       {/* Soft brand glow */}
-      <div aria-hidden="true" className="pointer-events-none absolute -top-40 -left-40 size-144 rounded-full bg-brand-600/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 -left-40 size-[36rem] rounded-full bg-brand-600/20 blur-3xl" />
       {/* Big circle sweeping in from the right (desktop) */}
       <motion.div
         aria-hidden="true"
@@ -256,7 +246,7 @@ export default function LoginPage() {
       </div>
 
       {/* Line-art illustration */}
-      <Illustration className="pointer-events-none absolute bottom-0 left-0 hidden w-130 text-zinc-800 lg:block" />
+      <Illustration className="pointer-events-none absolute bottom-0 left-0 hidden w-[520px] text-zinc-800 lg:block" />
 
       {/* Theme toggle */}
       <button

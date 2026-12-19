@@ -26,7 +26,7 @@ export function CardHeader({ title, description, icon: Icon, actions, chip, clas
       <div className="flex min-w-0 items-center gap-3">
         {Icon && (
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600/10 text-brand-700 dark:text-brand-300">
-            <Icon className="size-[18px]" aria-hidden="true" />
+            <Icon className="size-4.5" aria-hidden="true" />
           </span>
         )}
         <div className="min-w-0">

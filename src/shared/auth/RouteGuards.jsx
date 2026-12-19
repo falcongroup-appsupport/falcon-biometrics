@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuth } from './AuthContext';
 import { can, homePathFor } from './roles';
 import { FullPageLoader } from '@/shared/ui/Spinner';
+import { NoAccess } from './NoAccess';
 
 export function ProtectedRoute() {
   const { status } = useAuth();
@@ -19,9 +20,10 @@ export function PublicOnlyRoute() {
   return <Outlet />;
 }
 
+/** Pages the role can't open stay reachable from the sidebar, but show a blurred "No access" screen */
 export function RequirePermission({ permission }) {
   const { user } = useAuth();
-  if (!can(user, permission)) return <Navigate to={homePathFor(user)} replace />;
+  if (!can(user, permission)) return <NoAccess permission={permission} />;
   return <Outlet />;
 }
 

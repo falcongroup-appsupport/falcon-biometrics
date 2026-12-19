@@ -9,7 +9,7 @@ import { TZDate } from '@date-fns/tz';
 export const TIMEZONES = [
   { id: 'Asia/Dubai', country: 'UAE', city: 'Dubai', code: 'AE' },
   { id: 'Asia/Riyadh', country: 'Saudi Arabia', city: 'Riyadh', code: 'SA' },
-  { id: 'Asia/Kolkata', country: 'India', city: 'Kolkata', code: 'IN' },
+  { id: 'Asia/Kolkata', country: 'India', city: 'Kerala', code: 'IN' },
   { id: 'Asia/Qatar', country: 'Qatar', city: 'Doha', code: 'QA' },
   { id: 'Asia/Muscat', country: 'Oman', city: 'Muscat', code: 'OM' },
   { id: 'Asia/Kuwait', country: 'Kuwait', city: 'Kuwait City', code: 'KW' },

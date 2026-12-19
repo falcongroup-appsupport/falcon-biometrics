@@ -24,6 +24,9 @@ export const ACCESS = {
   myAttendance: [EMPLOYEE],
 };
 
+/** Display names for roles */
+export const ROLE_LABELS = { ADMIN: 'Admin', HR: 'HR', EMPLOYEE: 'Employee' };
+
 export const can = (user, permission) => !!user && (ACCESS[permission] ?? []).includes(user.role);
 
 export const homePathFor = (user) => (user?.role === EMPLOYEE ? '/my-attendance' : '/dashboard');

@@ -35,6 +35,7 @@ import { companyNameOf, departmentNameOf, employeeCode, employeeName } from '@/s
 import { AttendancePhoto } from '@/modules/attendance/components/AttendancePhoto';
 import { dayStatus } from '@/modules/attendance/components/DaySummary';
 import { EXPECTED_BIOMETRICS, MigrationNotice, migrationState } from './BiometricStatusCard';
+import { USER_ID_FIELDS, useUserName } from '@/modules/users/hooks/useUserName';
 
 /* ───────────────────────── helpers ───────────────────────── */
 
@@ -402,7 +403,11 @@ export function FaceIdCard({ biometrics, canReset, onReset }) {
 export function ApprovalCard({ employee, approval, canReview, onApprove, onReject }) {
   const status = employee.registrationStatus;
   const d = approval.data ?? {};
-  const by = pick(d, ['approvedByName', 'reviewedByName', 'approvedBy', 'reviewedBy', 'rejectedByName', 'rejectedBy']);
+  const nameOf = useUserName();
+  // Prefer a name the API sends; otherwise turn the user id (approvedBy: 2) into a name
+  const byRaw = pick(d, ['approvedByName', 'reviewedByName', 'rejectedByName', 'approvedBy', 'reviewedBy', 'rejectedBy']);
+  const by = byRaw != null ? nameOf(byRaw, { fallback: null }) : null;
+  const userFields = Object.fromEntries(USER_ID_FIELDS.map((k) => [k, (v) => nameOf(v)]));
   const at = pick(d, ['approvedAt', 'reviewedAt', 'rejectedAt']) ?? pick(employee, ['approvedAt', 'reviewedAt', 'rejectedAt']);
   const remarks = pick(d, ['remarks', 'approvalRemarks']) ?? employee.remarks;
   const rejection = pick(d, ['rejectionReason']) ?? employee.rejectionReason;
@@ -478,7 +483,7 @@ export function ApprovalCard({ employee, approval, canReview, onApprove, onRejec
                   <ChevronRight className="size-3 transition-transform group-open:rotate-90" aria-hidden="true" /> All approval details
                 </span>
               </summary>
-              <ObjectDetails data={approval.data} exclude={['id', 'employeeId']} columns={1} />
+              <ObjectDetails data={approval.data} exclude={['id', 'employeeId', 'approvedByName', 'reviewedByName', 'rejectedByName']} columns={1} format={userFields} />
             </details>
           )}
         </>
