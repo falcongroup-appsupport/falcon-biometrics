@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { motion } from 'framer-motion';
 import { cn } from '@/shared/utils/cn';
+import { ManualAttendanceModal } from '@/modules/attendance/components/ManualAttendanceModal';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { CommandPalette } from './CommandPalette';
 
 const COLLAPSE_KEY = 'fb-sidebar-collapsed';
 
@@ -18,6 +20,8 @@ const readCollapsed = () => {
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const location = useLocation();
 
   const toggleCollapsed = useCallback(() => {
@@ -32,12 +36,21 @@ export function AppLayout() {
     });
   }, []);
 
-  // Ctrl/⌘ + B toggles the sidebar
+  const runQuickAction = useCallback((action) => {
+    if (action === 'manual') setManualOpen(true);
+  }, []);
+
+  // Ctrl/⌘ + B toggles the sidebar, Ctrl/⌘ + K opens search
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'b') {
         e.preventDefault();
         toggleCollapsed();
+      } else if (key === 'k') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -46,9 +59,9 @@ export function AppLayout() {
 
   return (
     <div className="min-h-full">
-      <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-      <div className={cn('transition-[padding] duration-300 ease-out', collapsed ? 'lg:pl-[72px]' : 'lg:pl-64')}>
-        <Topbar onMenu={() => setMobileOpen(true)} collapsed={collapsed} onToggleSidebar={toggleCollapsed} />
+      <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} onToggleCollapse={toggleCollapsed} />
+      <div className={cn('transition-[padding] duration-300 ease-out', collapsed ? 'lg:pl-[76px]' : 'lg:pl-[264px]')}>
+        <Topbar onMenu={() => setMobileOpen(true)} onSearch={() => setSearchOpen(true)} onQuickAction={runQuickAction} />
         {/* Full width: pages use all the space next to the sidebar */}
         <motion.main
           key={location.pathname}
@@ -60,6 +73,9 @@ export function AppLayout() {
           <Outlet />
         </motion.main>
       </div>
+
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} onQuickAction={runQuickAction} />
+      <ManualAttendanceModal open={manualOpen} onClose={() => setManualOpen(false)} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { BadgeCheck, ClipboardCheck, ExternalLink, RotateCw, XCircle } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { Card } from '@/shared/ui/Card';
+import { Card, CardHeader } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
 import { PersonCell } from '@/shared/ui/Avatar';
@@ -29,7 +29,8 @@ export default function ApprovalsPage() {
     <>
       <PageHeader
         eyebrow="People"
-        title="Pending approvals"
+        title="Approvals"
+        badge={isLoading ? undefined : `${data.length} pending`}
         description="Employees who registered from the mobile app and need HR verification before attendance is enabled."
         actions={
           <Button variant="secondary" icon={RotateCw} onClick={() => refetch()} loading={isFetching && !isLoading}>
@@ -42,6 +43,12 @@ export default function ApprovalsPage() {
         <ErrorBanner error={error} onRetry={refetch} />
       ) : (
         <Card>
+          <CardHeader
+            icon={ClipboardCheck}
+            title="Waiting for review"
+            description="Check the details and Face ID poses, then approve to enable attendance."
+            chip={isLoading ? undefined : `${data.length} pending`}
+          />
           <ul className="divide-y divide-line">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (

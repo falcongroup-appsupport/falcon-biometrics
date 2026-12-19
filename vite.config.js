@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
               // lazy chunks (loaded only when someone clicks Excel / PDF)
               {
                 name: 'vendor',
-                test: /node_modules[\\/](?!(exceljs|jspdf|jspdf-autotable|fflate|fast-png|iobuffer|pako|canvg|html2canvas|dompurify|stackblur-canvas|rgbcolor|svg-pathdata|core-js|raf|performance-now)[\\/])/,
+                test: /node_modules[\\/](?!(write-excel-file|jspdf|jspdf-autotable|fflate|fast-png|iobuffer|pako|canvg|html2canvas|dompurify|stackblur-canvas|rgbcolor|svg-pathdata|core-js|raf|performance-now)[\\/])/,
               },
             ],
           },
@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      port: 5174,
+      // port: 5174,
       // Optional: proxy /api to the backend in dev to avoid CORS.
       // Set VITE_DEV_PROXY_TARGET and leave VITE_API_BASE_URL empty.
       proxy: proxyTarget ? { '/api': { target: proxyTarget, changeOrigin: true } } : undefined,

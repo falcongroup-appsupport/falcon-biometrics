@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import {
+  Activity,
   AlertTriangle,
+  Building2,
   ArrowRight,
   CameraOff,
   ChevronRight,
@@ -27,49 +29,58 @@ import { AttendancePhoto } from '@/modules/attendance/components/AttendancePhoto
 /* ───────────────────────── KPI ───────────────────────── */
 
 const KPI_TONES = {
-  emerald: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
-  sky: 'bg-sky-500/12 text-sky-600 dark:text-sky-400',
-  zinc: 'bg-zinc-500/12 text-zinc-600 dark:text-zinc-300',
-  amber: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
-  brand: 'bg-brand-600/12 text-brand-600 dark:text-brand-400',
+  emerald: { tile: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300', value: 'text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
+  sky: { tile: 'bg-sky-500/12 text-sky-700 dark:text-sky-300', value: 'text-sky-700 dark:text-sky-300', bar: 'bg-sky-500' },
+  zinc: { tile: 'bg-zinc-500/12 text-zinc-600 dark:text-zinc-300', value: 'text-ink', bar: 'bg-zinc-400' },
+  amber: { tile: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', value: 'text-amber-700 dark:text-amber-300', bar: 'bg-amber-500' },
+  red: { tile: 'bg-red-500/10 text-red-600 dark:text-red-300', value: 'text-red-700 dark:text-red-300', bar: 'bg-red-500' },
+  brand: { tile: 'bg-brand-600/10 text-brand-700 dark:text-brand-300', value: 'text-brand-700 dark:text-brand-300', bar: 'bg-brand-600' },
 };
 
-export function KpiCard({ icon: Icon, tone = 'zinc', label, value, sub, progress, to, pulse, loading, delay = 0, className }) {
+/** Snapshot card (icon tile · mono tag · big number · label · divider · hint) */
+export function KpiCard({ icon: Icon, tone = 'zinc', label, value, sub, progress, to, pulse, loading, delay = 0, className, tag }) {
+  const t = KPI_TONES[tone] ?? KPI_TONES.zinc;
   const content = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <span className={cn('grid size-10 place-items-center rounded-xl', KPI_TONES[tone])}>
+        <span className={cn('grid size-9 place-items-center rounded-lg', t.tile)}>
           {pulse ? (
             <span className="relative flex size-2.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
               <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
             </span>
           ) : (
-            <Icon className="size-5" aria-hidden="true" />
+            <Icon className="size-[18px]" aria-hidden="true" />
           )}
         </span>
-        {to && <ArrowRight className="size-4 text-ink-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
+        {to ? (
+          <ArrowRight className="size-4 text-ink-faint transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        ) : (
+          tag && <span className="font-mono text-[11px] font-semibold tracking-widest text-ink-faint uppercase">{tag}</span>
+        )}
       </div>
-      <p className="mt-4 text-sm font-medium text-ink-muted">{label}</p>
       {loading ? (
-        <Skeleton className="mt-1.5 h-8 w-20" />
+        <Skeleton className="mt-4 h-8 w-20" />
       ) : (
-        <p className="tabular mt-0.5 font-display text-3xl font-semibold tracking-tight text-ink">{value}</p>
+        <p className={cn('tabular mt-3 font-display text-[28px] leading-none font-bold tracking-tight', t.value)}>{value}</p>
       )}
-      {sub && <p className="mt-1 truncate text-xs text-ink-faint">{sub}</p>}
-      {progress != null && !loading && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-          <motion.div
-            className="h-full rounded-full bg-emerald-500"
-            initial={{ width: 0 }}
-            animate={{ width: `${Math.min(100, progress)}%` }}
-            transition={{ duration: 0.7, ease: 'easeOut' }}
-          />
-        </div>
-      )}
+      <p className="mt-2 text-sm font-semibold text-ink">{label}</p>
+      <div className="mt-3 border-t border-line pt-3">
+        {sub && <p className="truncate text-xs text-ink-muted">{sub}</p>}
+        {progress != null && !loading && (
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+            <motion.div
+              className={cn('h-full rounded-full', t.bar)}
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, progress)}%` }}
+              transition={{ duration: 0.7, ease: 'easeOut' }}
+            />
+          </div>
+        )}
+      </div>
     </>
   );
-  const cls = 'group block h-full rounded-2xl border border-line bg-surface p-5';
+  const cls = 'group block h-full rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgb(23_35_31/0.04)]';
   return (
     <motion.div className={cn('h-full', className)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.25 }}>
       {to ? (
@@ -96,7 +107,7 @@ export function PresenceCard({ data, loading }) {
 
   return (
     <Card className="flex flex-col">
-      <CardHeader title={isToday ? 'Attendance today' : 'Attendance'} description={isToday ? 'Live · updates every minute' : 'End of the selected day'} />
+      <CardHeader icon={Activity} title={isToday ? 'Attendance today' : 'Attendance'} description={isToday ? 'Live · updates every minute' : 'End of the selected day'} chip={isToday ? 'Live' : undefined} />
       <CardBody className="flex flex-1 flex-col">
         {loading ? (
           <Skeleton className="h-48 w-full" />
@@ -279,6 +290,7 @@ export function BreakdownCard({ data, loading }) {
   return (
     <Card>
       <CardHeader
+        icon={Building2}
         title={groupBy === 'company' ? 'By company' : 'By department'}
         description="Present out of expected employees"
         actions={
@@ -374,7 +386,7 @@ export function AttentionCard({ data, date, loading }) {
 
   return (
     <Card className="flex flex-col">
-      <CardHeader title="Needs attention" />
+      <CardHeader icon={AlertTriangle} title="Needs attention" description="Things HR should look at today" />
       <CardBody className="flex-1 pt-3">
         {loading ? (
           <Skeleton className="h-32 w-full" />

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { BadgeCheck, ChevronRight, RotateCw, XCircle } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { BadgeCheck, ChevronRight, RotateCw, Users, XCircle } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { Card } from '@/shared/ui/Card';
+import { Card, CardHeader } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Button } from '@/shared/ui/Button';
 import { EnumBadge } from '@/shared/ui/Badge';
@@ -25,7 +25,9 @@ const STATUS_TABS = [
 export default function EmployeesPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState('ALL');
-  const [keyword, setKeyword] = useState('');
+  // ?q= comes from the search palette (Ctrl/⌘ + K)
+  const [searchParams] = useSearchParams();
+  const [keyword, setKeyword] = useState(() => searchParams.get('q') ?? '');
   const [companyId, setCompanyId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [page, setPage] = useState(0);
@@ -100,8 +102,8 @@ export default function EmployeesPage() {
 
       <Tabs tabs={STATUS_TABS} value={status} onChange={resetPage(setStatus)} className="mb-4 w-fit max-w-full" />
 
-      <Card>
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="mb-6 p-4">
+        <div className="grid gap-3  sm:grid-cols-2 lg:grid-cols-4">
           <SearchInput value={keyword} onChange={resetPage(setKeyword)} placeholder="Search name, employee code or registration ID" className="lg:col-span-2" />
           <Select
             aria-label="Company"
@@ -122,7 +124,10 @@ export default function EmployeesPage() {
             onChange={(e) => resetPage(setDepartmentId)(e.target.value)}
           />
         </div>
+      </Card>
 
+      <Card>
+        <CardHeader icon={Users} title="Employee directory" description="Click a row to open the profile, Face ID and attendance." chip={`${(data?.total ?? 0).toLocaleString()} employees`} />
         <DataTable
           columns={columns}
           rows={data?.items ?? []}

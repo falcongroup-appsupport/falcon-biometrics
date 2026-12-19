@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
-import { Building2, Pencil, Plus, Power } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Building2, CheckCircle2, CircleOff, Pencil, Plus, Power } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { Card } from '@/shared/ui/Card';
+import { StatCard } from '@/shared/ui/StatCard';
+import { Card, CardHeader } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
@@ -91,6 +93,19 @@ export default function CompaniesPage() {
 
   const deactivating = toggleTarget && isActive(toggleTarget);
 
+  // Quick Add (?new=1) opens the create form
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    if (canWrite) setEditing({});
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('new');
+      return next;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   return (
     <>
       <PageHeader
@@ -104,6 +119,12 @@ export default function CompaniesPage() {
         }
       />
 
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard icon={Building2} tone="brand" label="Companies" value={isLoading ? '—' : counts.ALL} hint="All Falcon Group companies" loading={isLoading} />
+        <StatCard icon={CheckCircle2} tone="success" label="Active" value={isLoading ? '—' : counts.ACTIVE} hint="Available for new employees" loading={isLoading} delay={0.04} />
+        <StatCard icon={CircleOff} tone="neutral" label="Inactive" value={isLoading ? '—' : counts.INACTIVE} hint="Hidden from selection lists" loading={isLoading} delay={0.08} />
+      </div>
+
       <Tabs
         tabs={TABS.map((t) => ({ ...t, count: isLoading ? undefined : counts[t.value] }))}
         value={tab}
@@ -115,17 +136,23 @@ export default function CompaniesPage() {
       />
 
       <Card>
-        <div className="border-b border-line p-4">
-          <SearchInput
-            value={keyword}
-            onChange={(v) => {
-              setKeyword(v);
-              setPage(0);
-            }}
-            placeholder="Search companies"
-            className="max-w-sm"
-          />
-        </div>
+        <CardHeader
+          icon={Building2}
+          title="Company register"
+          description="Falcon Group companies that employees are assigned to."
+          chip={`${paged.total} companies`}
+          actions={
+            <SearchInput
+              value={keyword}
+              onChange={(v) => {
+                setKeyword(v);
+                setPage(0);
+              }}
+              placeholder="Search companies"
+              className="w-full sm:w-72"
+            />
+          }
+        />
         <DataTable
           columns={columns}
           rows={paged.items}

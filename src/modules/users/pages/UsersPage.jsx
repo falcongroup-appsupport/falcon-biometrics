@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { Plus, ShieldCheck, UserCog, UserRound, Users } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { Card } from '@/shared/ui/Card';
+import { StatCard } from '@/shared/ui/StatCard';
+import { Card, CardHeader } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
@@ -54,6 +56,19 @@ export default function UsersPage() {
     { key: 'createdAt', header: 'Created', cell: (u) => <span className="tabular text-ink-muted">{formatDate(u.createdAt)}</span> },
   ];
 
+  // Quick Add (?new=1) opens the create form
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    if (true) setCreating(true);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('new');
+      return next;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   return (
     <>
       <PageHeader
@@ -67,6 +82,13 @@ export default function UsersPage() {
         }
       />
 
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard icon={Users} tone="brand" label="All users" value={isLoading ? '—' : counts.ALL} hint="Dashboard and app accounts" loading={isLoading} />
+        <StatCard icon={ShieldCheck} tone="violet" label="Admins" value={isLoading ? '—' : counts.ADMIN} hint="Full access" loading={isLoading} delay={0.04} />
+        <StatCard icon={UserCog} tone="info" label="HR" value={isLoading ? '—' : counts.HR} hint="Attendance and approvals" loading={isLoading} delay={0.08} />
+        <StatCard icon={UserRound} tone="success" label="Employees" value={isLoading ? '—' : counts.EMPLOYEE} hint="Mobile app check-in" loading={isLoading} delay={0.12} />
+      </div>
+
       <Tabs
         tabs={['ALL', ...USER_ROLES].map((r) => ({ value: r, label: r === 'ALL' ? 'All' : humanize(r), count: isLoading ? undefined : counts[r] }))}
         value={role}
@@ -78,17 +100,23 @@ export default function UsersPage() {
       />
 
       <Card>
-        <div className="border-b border-line p-4">
-          <SearchInput
-            value={keyword}
-            onChange={(v) => {
-              setKeyword(v);
-              setPage(0);
-            }}
-            placeholder="Search name or username"
-            className="max-w-sm"
-          />
-        </div>
+        <CardHeader
+          icon={ShieldCheck}
+          title="User accounts"
+          description="Who can sign in, and with which role."
+          chip={`${paged.total} users`}
+          actions={
+            <SearchInput
+              value={keyword}
+              onChange={(v) => {
+                setKeyword(v);
+                setPage(0);
+              }}
+              placeholder="Search name or username"
+              className="w-full sm:w-72"
+            />
+          }
+        />
         <DataTable
           columns={columns}
           rows={paged.items}

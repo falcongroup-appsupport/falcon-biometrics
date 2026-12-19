@@ -8,7 +8,7 @@ export function Tabs({ tabs, value, onChange, className }) {
   return (
     <div
       role="tablist"
-      className={cn('scrollbar-thin flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1', className)}
+      className={cn('scrollbar-thin flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-[0_1px_2px_rgb(23_35_31/0.04)]', className)}
     >
       {tabs.map((tab) => {
         const active = tab.value === value;
@@ -20,7 +20,7 @@ export function Tabs({ tabs, value, onChange, className }) {
             aria-selected={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              'relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+              'relative flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors',
               'focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
               active ? 'text-white' : 'text-ink-muted hover:text-ink',
             )}
@@ -28,7 +28,7 @@ export function Tabs({ tabs, value, onChange, className }) {
             {active && (
               <motion.span
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-lg bg-zinc-900 dark:bg-brand-600"
+                className="absolute inset-0 rounded-lg bg-brand-600 shadow-sm shadow-brand-900/20"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               />
             )}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { BadgeCheck, CalendarClock, ClipboardPen, XCircle } from 'lucide-react';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import { Breadcrumbs, PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { ErrorBanner } from '@/shared/ui/Feedback';
 import { Skeleton } from '@/shared/ui/Spinner';
@@ -70,7 +70,7 @@ export default function EmployeeDetailPage() {
   if (error) {
     return (
       <>
-        <PageHeader title="Employee" backTo="/employees" backLabel="Employees" />
+        <PageHeader title="Employee" breadcrumbs={[{ label: 'Employees', to: '/employees' }, { label: 'Employee' }]} />
         <ErrorBanner error={error} onRetry={refetch} title="Could not load employee" />
       </>
     );
@@ -114,6 +114,10 @@ export default function EmployeeDetailPage() {
 
   return (
     <>
+      <Breadcrumbs
+        className="mb-4"
+        crumbs={[{ label: 'People' }, { label: 'Employees', to: '/employees' }, { label: employeeName(employee) || 'Employee' }]}
+      />
       <ProfileHero
         employee={employee}
         latestRecord={latestRecord}

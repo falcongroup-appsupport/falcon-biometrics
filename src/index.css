@@ -3,25 +3,30 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter", ui-sans-serif, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
 
-  --color-brand-50: #fef2f2;
-  --color-brand-100: #fde3e4;
-  --color-brand-200: #fbcbcd;
-  --color-brand-300: #f7a3a7;
-  --color-brand-400: #f06d73;
-  --color-brand-500: #e5404a;
-  --color-brand-600: #e11d2a;
-  --color-brand-700: #b0141f;
-  --color-brand-800: #92151e;
-  --color-brand-900: #7a171f;
-  --color-brand-950: #42070b;
+  /* Brand — deep teal (SmartHR-style). Every bg-brand-* / text-brand-* follows this ramp. */
+  --color-brand-50: #eef7f4;
+  --color-brand-100: #d4ece5;
+  --color-brand-200: #a9d8cb;
+  --color-brand-300: #77bcaa;
+  --color-brand-400: #4a9e8b;
+  --color-brand-500: #2d8472;
+  --color-brand-600: #1f6c5d;
+  --color-brand-700: #1a574c;
+  --color-brand-800: #17463e;
+  --color-brand-900: #143a34;
+  --color-brand-950: #0a221e;
 
-  /* Sidebar is black in both themes */
-  --color-sidebar: #0a0a0a;
-  --color-sidebar-line: #1f1f1f;
+  /* Signal accent (status strip dot, active rail edge) */
+  --color-lime-signal: #c8d94a;
+
+  /* Sidebar — dark teal in light theme (dark theme overrides below) */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-2: var(--sidebar-2);
+  --color-sidebar-line: var(--sidebar-line);
 }
 
 /* Theme-aware semantic tokens → bg-canvas, bg-surface, border-line, text-ink… */
@@ -38,29 +43,36 @@
 }
 
 :root {
-  --canvas: #f6f6f7;
-  --surface: #ffffff;
-  --surface-2: #f1f1f3;
-  --line: #e4e4e7;
-  --ink: #0a0a0a;
-  --ink-muted: #52525b;
-  --ink-faint: #8a8a93;
-  /* Chart series (validated categorical slots 1 & 2) */
-  --series-in: #257de0;
-  --series-out: #f47230;
+  /* Warm cream workspace */
+  --canvas: #f3f1ea;
+  --surface: #fbfaf6;
+  --surface-2: #f0ede4;
+  --line: #e3ded2;
+  --ink: #17231f;
+  --ink-muted: #4d5a55;
+  --ink-faint: #85908b;
+  --sidebar: #133a34;
+  --sidebar-2: #184640;
+  --sidebar-line: #ffffff14;
+  /* Chart series: check-ins teal, check-outs amber */
+  --series-in: #1f7a68;
+  --series-out: #d98b2b;
   color-scheme: light;
 }
 
 .dark {
-  --canvas: #0b0b0c;
-  --surface: #141416;
-  --surface-2: #1b1b1e;
-  --line: #27272a;
-  --ink: #f4f4f5;
-  --ink-muted: #a1a1aa;
-  --ink-faint: #71717a;
-  --series-in: #338ced;
-  --series-out: #e76624;
+  --canvas: #0c1513;
+  --surface: #111d1a;
+  --surface-2: #172522;
+  --line: #22342f;
+  --ink: #edf3f0;
+  --ink-muted: #a3b2ac;
+  --ink-faint: #6e807a;
+  --sidebar: #0a1815;
+  --sidebar-2: #10221e;
+  --sidebar-line: #ffffff12;
+  --series-in: #3aa68f;
+  --series-out: #e59a3c;
   color-scheme: dark;
 }
 

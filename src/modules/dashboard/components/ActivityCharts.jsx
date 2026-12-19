@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowRight, BarChart3, Table2 } from 'lucide-react';
+import { ArrowRight, BarChart3, History, ScanLine, Table2 } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '@/shared/ui/Card';
 import { EnumBadge } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/Feedback';
@@ -134,7 +134,7 @@ export function SourceBreakdown({ records, loading }) {
 
   return (
     <Card>
-      <CardHeader title="Attendance source" description="How the day's records were captured" />
+      <CardHeader icon={ScanLine} title="Attendance source" description="How the day's records were captured" />
       <CardBody className="space-y-4">
         {loading
           ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)
@@ -162,7 +162,9 @@ export function RecentActivity({ records, loading, limit = 8 }) {
   return (
     <Card className="flex flex-col">
       <CardHeader
+        icon={History}
         title="Latest activity"
+        description="Most recent check-ins and check-outs"
         actions={
           <Link to="/attendance" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
             View all <ArrowRight className="size-3" aria-hidden="true" />

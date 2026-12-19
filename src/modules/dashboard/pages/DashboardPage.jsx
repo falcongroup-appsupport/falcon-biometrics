@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ClipboardCheck, LogOut, RotateCw, UserCheck, UserX } from 'lucide-react';
+import { Activity, ClipboardCheck, LogOut, RotateCw, UserCheck, UserX } from 'lucide-react';
+import { PageHeader, SectionHeading } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { ErrorBanner } from '@/shared/ui/Feedback';
@@ -41,38 +42,35 @@ export default function DashboardPage() {
 
   return (
     <>
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="flex items-center gap-2 font-mono text-[11px] tracking-widest text-ink-faint uppercase">
+      <PageHeader
+        breadcrumbs={[{ label: 'Main' }, { label: 'Dashboard' }]}
+        title={isToday ? `${greeting()}${firstName ? `, ${firstName}` : ''}` : 'Attendance overview'}
+        badge={
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 font-mono text-[11px] font-semibold tracking-widest text-ink uppercase">
             {isToday ? (
-              <>
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                  <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                </span>
-                Live
-              </>
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-500 opacity-60" />
+                <span className="relative inline-flex size-2 rounded-full bg-brand-500" />
+              </span>
             ) : (
-              'Past day'
+              <span className="size-2 rounded-full bg-ink-faint" aria-hidden="true" />
             )}
-            <span>· {formatDate(date, 'EEEE, dd MMMM yyyy')}</span>
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink">
-            {isToday ? `${greeting()}${firstName ? `, ${firstName}` : ''}` : 'Attendance overview'}
-          </h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {loading
-              ? 'Loading today’s attendance…'
-              : isToday
-                ? `${formatNumber(data.working.length)} working now · ${formatNumber(presentCount)} of ${formatNumber(data.expected)} employees have checked in today.`
-                : `${formatNumber(presentCount)} of ${formatNumber(data.expected)} employees attended.`}
-          </p>
-        </div>
-        <Button variant="secondary" icon={RotateCw} onClick={data.refetch} loading={data.fetching && !loading}>
-          Refresh
-        </Button>
-      </div>
+            {isToday ? 'Live' : 'Past day'} · {formatDate(date, 'dd MMM yyyy')}
+          </span>
+        }
+        description={
+          loading
+            ? 'Loading today’s attendance…'
+            : isToday
+              ? `${formatNumber(data.working.length)} working now · ${formatNumber(presentCount)} of ${formatNumber(data.expected)} employees have checked in today.`
+              : `${formatNumber(presentCount)} of ${formatNumber(data.expected)} employees attended on ${formatDate(date, 'EEEE, dd MMMM')}.`
+        }
+        actions={
+          <Button variant="secondary" icon={RotateCw} onClick={data.refetch} loading={data.fetching && !loading}>
+            Refresh
+          </Button>
+        }
+      />
 
       {/* Filters */}
       <Card className="mb-6">
@@ -104,6 +102,7 @@ export default function DashboardPage() {
       {data.error && <ErrorBanner error={data.error} onRetry={data.refetch} title="Could not load attendance" className="mb-6" />}
 
       {/* KPIs */}
+      <SectionHeading icon={Activity} title={isToday ? "Today's attendance snapshot" : 'Attendance snapshot'} aside={isToday ? 'Live sync · every minute' : formatDate(date, 'EEE, dd MMM yyyy')} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <KpiCard
           icon={UserCheck}
@@ -113,6 +112,7 @@ export default function DashboardPage() {
           sub={`of ${formatNumber(data.expected)} · ${data.rate}%`}
           progress={data.rate}
           loading={loading}
+          tag={isToday ? 'Live' : undefined}
         />
         <KpiCard
           icon={UserCheck}
@@ -124,8 +124,8 @@ export default function DashboardPage() {
           loading={loading}
           delay={0.04}
         />
-        <KpiCard icon={LogOut} tone="sky" label="Checked out" value={formatNumber(data.checkedOut.length)} sub="Finished for the day" loading={loading} delay={0.08} />
-        <KpiCard icon={UserX} tone="zinc" label="Not checked in" value={formatNumber(data.notIn.length)} sub="Approved, no record" loading={loading} delay={0.12} />
+        <KpiCard tag={isToday ? 'Live' : undefined} icon={LogOut} tone="sky" label="Checked out" value={formatNumber(data.checkedOut.length)} sub="Finished for the day" loading={loading} delay={0.08} />
+        <KpiCard tag={isToday ? 'Live' : undefined} icon={UserX} tone="red" label="Not checked in" value={formatNumber(data.notIn.length)} sub="Approved, no record" loading={loading} delay={0.12} />
         <KpiCard
           icon={ClipboardCheck}
           tone="brand"

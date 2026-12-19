@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
-import { Network, Pencil, Plus, Power } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { CheckCircle2, CircleOff, Network, Pencil, Plus, Power } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { Card } from '@/shared/ui/Card';
+import { StatCard } from '@/shared/ui/StatCard';
+import { Card, CardHeader } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
@@ -99,6 +101,19 @@ export default function DepartmentsPage() {
 
   const deactivating = toggleTarget && isActive(toggleTarget);
 
+  // Quick Add (?new=1) opens the create form
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    if (canWrite) setEditing({ presetCompanyId: companyId });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('new');
+      return next;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   return (
     <>
       <PageHeader
@@ -112,6 +127,12 @@ export default function DepartmentsPage() {
         }
       />
 
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard icon={Network} tone="brand" label="Departments" value={isLoading ? '—' : counts.ALL} hint={companyId ? 'In the selected company' : 'Across all companies'} loading={isLoading} />
+        <StatCard icon={CheckCircle2} tone="success" label="Active" value={isLoading ? '—' : counts.ACTIVE} hint="Available for new employees" loading={isLoading} delay={0.04} />
+        <StatCard icon={CircleOff} tone="neutral" label="Inactive" value={isLoading ? '—' : counts.INACTIVE} hint="Hidden from selection lists" loading={isLoading} delay={0.08} />
+      </div>
+
       <Tabs
         tabs={TABS.map((t) => ({ ...t, count: isLoading ? undefined : counts[t.value] }))}
         value={tab}
@@ -122,8 +143,8 @@ export default function DepartmentsPage() {
         className="mb-4 w-fit max-w-full"
       />
 
-      <Card>
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:max-w-2xl">
+      <Card className="mb-6 p-4">
+        <div className="grid gap-3  sm:grid-cols-2 lg:max-w-2xl">
           <SearchInput
             value={keyword}
             onChange={(v) => {
@@ -143,6 +164,10 @@ export default function DepartmentsPage() {
             }}
           />
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader icon={Network} title="Department register" description="Departments within each company." chip={`${paged.total} departments`} />
         <DataTable
           columns={columns}
           rows={paged.items}

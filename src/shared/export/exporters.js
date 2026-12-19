@@ -1,6 +1,6 @@
 /**
  * Shared Excel / PDF export.
- * exceljs and jspdf are loaded on demand, so they never weigh on the first page load.
+ * write-excel-file and jspdf are loaded on demand, so they never weigh on the first page load.
  *
  * A report is described once and rendered to either format:
  * {
@@ -23,7 +23,7 @@
  * Values: date/time/datetime take an ISO string or Date; duration takes SECONDS.
  */
 
-const BRAND = 'E11D2A';
+const BRAND = '1F6C5D'; // teal — matches the dashboard theme
 const INK = '18181B';
 const MUTED = '71717A';
 const LINE = 'E4E4E7';
@@ -106,7 +106,7 @@ export function displayCell(value, type) {
 }
 
 /**
- * Excel has no time zones — a Date is stored as UTC. Shift so the sheet shows the
+ * Excel has no time zones — a Date is written as UTC. Shift it so the sheet shows the
  * viewer's local wall-clock time (what they see in the app).
  */
 const excelDate = (d) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()));
@@ -120,29 +120,30 @@ const EXCEL_FORMATS = {
   number: '#,##0.##',
 };
 
-function excelValue(value, type) {
-  if (value == null || value === '') return null;
+const hex = (c) => `#${c}`;
+
+/** One table cell for write-excel-file: typed value + number format + optional styling */
+function excelCell(value, type, style = {}) {
+  if (value == null || value === '') return style.backgroundColor || style.topBorderStyle ? { value: null, ...style } : null;
   if (type === 'date' || type === 'time' || type === 'datetime') {
     const d = toDate(value);
-    return d ? excelDate(d) : String(value);
+    return d ? { value: excelDate(d), type: Date, format: EXCEL_FORMATS[type], ...style } : { value: String(value), type: String, ...style };
   }
-  if (type === 'duration') return Number(value) / 86400;
-  if (type === 'number' || type === 'percent') return Number(value);
-  return String(value);
+  if (type === 'duration') return { value: Number(value) / 86400, type: Number, format: EXCEL_FORMATS.duration, ...style };
+  if (type === 'number' || type === 'percent') return { value: Number(value), type: Number, format: EXCEL_FORMATS[type], ...style };
+  return { value: String(value), type: String, ...style };
 }
 
 /* ───────────────────────── Excel ───────────────────────── */
 
 export async function exportExcel(report) {
-  const { default: ExcelJS } = await import('exceljs');
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Falcon Biometrics';
-  wb.created = new Date();
-
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
   const generated = `Generated ${displayCell(new Date(), 'datetime')}`;
+  const line = { bottomBorderColor: hex(LINE), bottomBorderStyle: 'thin' };
+
   const sheetNames = new Set();
   const uniqueName = (name) => {
-    let base = String(name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 28) || 'Sheet';
+    const base = String(name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 28) || 'Sheet';
     let n = base;
     let i = 2;
     while (sheetNames.has(n)) n = `${base} ${i++}`;
@@ -150,85 +151,78 @@ export async function exportExcel(report) {
     return n;
   };
 
+  const sheets = [];
+
   /* Summary sheet: title, meta and headline numbers */
   if (report.meta?.length || report.stats?.length) {
-    const ws = wb.addWorksheet(uniqueName('Summary'), { views: [{ showGridLines: false }] });
-    ws.columns = [{ width: 28 }, { width: 44 }];
-    ws.addRow([report.title]).font = { bold: true, size: 16, color: { argb: INK } };
-    if (report.subtitle) ws.addRow([report.subtitle]).font = { size: 11, color: { argb: MUTED } };
-    ws.addRow([generated]).font = { size: 9, italic: true, color: { argb: MUTED } };
-    ws.addRow([]);
+    const rows = [
+      [{ value: report.title, fontWeight: 'bold', fontSize: 16, textColor: hex(INK), columnSpan: 2 }, null],
+      ...(report.subtitle ? [[{ value: report.subtitle, textColor: hex(MUTED), columnSpan: 2 }, null]] : []),
+      [{ value: generated, fontStyle: 'italic', fontSize: 9, textColor: hex(MUTED), columnSpan: 2 }, null],
+      [null, null],
+    ];
     const block = (title, pairs) => {
       if (!pairs?.length) return;
-      const h = ws.addRow([title]);
-      h.font = { bold: true, color: { argb: 'FFFFFF' } };
-      h.eachCell((c) => (c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND } }));
-      ws.mergeCells(h.number, 1, h.number, 2);
-      pairs.forEach(([k, v]) => {
-        const r = ws.addRow([k, v ?? '']);
-        r.getCell(1).font = { color: { argb: MUTED } };
-        r.getCell(2).font = { bold: true, color: { argb: INK } };
-        r.eachCell((c) => (c.border = { bottom: { style: 'thin', color: { argb: LINE } } }));
-      });
-      ws.addRow([]);
+      rows.push([{ value: title, fontWeight: 'bold', textColor: '#FFFFFF', backgroundColor: hex(BRAND), columnSpan: 2 }, null]);
+      pairs.forEach(([k, v]) =>
+        rows.push([
+          { value: String(k), textColor: hex(MUTED), ...line },
+          { value: v == null ? '' : String(v), fontWeight: 'bold', textColor: hex(INK), ...line },
+        ]),
+      );
+      rows.push([null, null]);
     };
     block('Details', report.meta);
     block('Totals', report.stats);
+    sheets.push({ sheet: uniqueName('Summary'), data: rows, columns: [{ width: 28 }, { width: 46 }], showGridLines: false });
   }
 
-  /* One sheet per table */
+  /* One sheet per table: title, subtitle, header row, data, optional totals */
   for (const table of report.tables ?? []) {
-    const ws = wb.addWorksheet(uniqueName(table.name), { views: [{ state: 'frozen', ySplit: 3 }] });
     const cols = table.columns;
-    ws.columns = cols.map((c) => ({ key: c.key, width: c.width ?? Math.max(12, c.header.length + 4) }));
+    const span = cols.length;
+    const blankTail = Array.from({ length: span - 1 }, () => null);
 
-    const t = ws.addRow([`${report.title} — ${table.name}`]);
-    t.font = { bold: true, size: 13, color: { argb: INK } };
-    ws.addRow([[report.subtitle, generated].filter(Boolean).join('   ·   ')]).font = { size: 9, color: { argb: MUTED } };
-
-    const head = ws.addRow(cols.map((c) => c.header));
-    head.height = 20;
-    head.eachCell((c) => {
-      c.font = { bold: true, color: { argb: 'FFFFFF' } };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND } };
-      c.alignment = { vertical: 'middle' };
-    });
+    const data = [
+      [{ value: `${report.title} — ${table.name}`, fontWeight: 'bold', fontSize: 13, textColor: hex(INK), columnSpan: span }, ...blankTail],
+      [{ value: [report.subtitle, generated].filter(Boolean).join('   ·   '), fontSize: 9, textColor: hex(MUTED), columnSpan: span }, ...blankTail],
+      cols.map((c) => ({ value: c.header, fontWeight: 'bold', textColor: '#FFFFFF', backgroundColor: hex(BRAND), alignVertical: 'center', align: c.align })),
+    ];
 
     table.rows.forEach((row) => {
-      const r = ws.addRow(cols.map((c) => excelValue(row[c.key], c.type)));
       const tone = TONES[table.rowTone?.(row)];
-      cols.forEach((c, i) => {
-        const cell = r.getCell(i + 1);
-        if (EXCEL_FORMATS[c.type]) cell.numFmt = EXCEL_FORMATS[c.type];
-        if (c.align) cell.alignment = { horizontal: c.align };
-        cell.border = { bottom: { style: 'thin', color: { argb: LINE } } };
-        if (tone && c.tone) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: tone.fill } };
-          cell.font = { color: { argb: tone.text }, bold: true };
-        }
-      });
+      data.push(
+        cols.map((c) =>
+          excelCell(row[c.key], c.type, {
+            ...line,
+            ...(c.align ? { align: c.align } : {}),
+            ...(tone && c.tone ? { backgroundColor: hex(tone.fill), textColor: hex(tone.text), fontWeight: 'bold' } : {}),
+          }),
+        ),
+      );
     });
 
     if (table.totals) {
-      const r = ws.addRow(cols.map((c, i) => (i === 0 ? 'Total' : excelValue(table.totals[c.key], c.type))));
-      r.font = { bold: true };
-      cols.forEach((c, i) => {
-        const cell = r.getCell(i + 1);
-        if (EXCEL_FORMATS[c.type]) cell.numFmt = EXCEL_FORMATS[c.type];
-        cell.border = { top: { style: 'medium', color: { argb: INK } } };
-      });
+      data.push(
+        cols.map((c, i) =>
+          i === 0
+            ? { value: 'Total', type: String, fontWeight: 'bold', topBorderColor: hex(INK), topBorderStyle: 'medium' }
+            : excelCell(table.totals[c.key], c.type, { fontWeight: 'bold', topBorderColor: hex(INK), topBorderStyle: 'medium' }),
+        ),
+      );
     }
 
-    if (table.rows.length) {
-      ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + table.rows.length, column: cols.length } };
-    }
+    sheets.push({
+      sheet: uniqueName(table.name),
+      data,
+      columns: cols.map((c) => ({ width: c.width ?? Math.max(12, c.header.length + 4) })),
+      stickyRowsCount: 3,
+      ...(table.rows.length ? { autoFilter: { from: { row: 3, column: 1 }, to: { row: 3 + table.rows.length, column: span } } } : {}),
+    });
   }
 
-  const buffer = await wb.xlsx.writeBuffer();
-  saveBlob(
-    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `${safeFileName(report.fileName)}.xlsx`,
-  );
+  const blob = await writeXlsxFile(sheets, { fontFamily: 'Calibri', fontSize: 11 }).toBlob();
+  saveBlob(blob, `${safeFileName(report.fileName)}.xlsx`);
 }
 
 /* ───────────────────────── PDF ───────────────────────── */

@@ -6,7 +6,7 @@ const TONES = {
   warning: 'bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-400',
   danger: 'bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-400',
   info: 'bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-400',
-  brand: 'bg-brand-500/10 text-brand-700 ring-brand-500/25 dark:text-brand-400',
+  brand: 'bg-brand-500/10 text-brand-700 ring-brand-500/25 dark:text-brand-300',
 };
 
 const DOTS = {
@@ -22,7 +22,7 @@ export function Badge({ tone = 'neutral', dot = false, className, children }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset',
         TONES[tone] ?? TONES.neutral,
         className,
       )}

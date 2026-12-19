@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 import {
   Ban,
   CalendarClock,
+  CalendarDays,
   ClipboardPen,
   Crosshair,
   ListOrdered,
@@ -78,7 +79,7 @@ export default function EmployeeDayPage() {
   if (employeeQ.error) {
     return (
       <>
-        <PageHeader title="Daily attendance" backTo={`/employees/${id}`} backLabel="Employee" />
+        <PageHeader title="Daily attendance" breadcrumbs={[{ label: 'Employees', to: '/employees' }, { label: 'Daily attendance' }]} />
         <ErrorBanner error={employeeQ.error} onRetry={employeeQ.refetch} title="Could not load employee" />
       </>
     );
@@ -87,9 +88,14 @@ export default function EmployeeDayPage() {
   return (
     <>
       <PageHeader
-        backTo={`/employees/${id}`}
-        backLabel={employeeName(employee) || 'Employee'}
-        eyebrow={`Daily attendance · ${formatDate(date, 'EEEE')}`}
+        breadcrumbs={[
+          { label: 'People' },
+          { label: 'Employees', to: '/employees' },
+          { label: employeeName(employee) || 'Employee', to: `/employees/${id}` },
+          { label: formatDate(date, 'dd MMM yyyy') },
+        ]}
+        icon={CalendarDays}
+        badge={date === todayISO() ? 'Live · Today' : formatDate(date, 'EEEE')}
         title={employeeQ.isLoading ? <Skeleton className="h-8 w-56" /> : `${employeeName(employee)} · ${formatDate(date, 'dd MMM yyyy')}`}
         description={[employeeCode(employee), companyNameOf(employee), departmentNameOf(employee)].filter(Boolean).join(' · ')}
         actions={
@@ -146,7 +152,7 @@ export default function EmployeeDayPage() {
                     {Array.from({ length: 6 }).map((_, i) => (
                       <Skeleton key={i} className="h-12 w-full" />
                     ))}
-              </div>            
+                  </div>
                 ) : (
                   <DayStory
                     timeline={s.timeline ?? []}

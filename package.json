@@ -9,12 +9,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@hookform/resolvers": "^7.0.16",
     "@tanstack/react-query": "^5.108.7",
     "axios": "^1.22.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
-    "exceljs": "^4.4.0",
     "framer-motion": "^15.0.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
@@ -28,6 +29,7 @@
     "recharts": "^3.11.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
+    "write-excel-file": "^4.1.20",
     "zod": "^4.6.7"
   },
   "devDependencies": {
