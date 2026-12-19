@@ -103,5 +103,6 @@ export const API_CHECKS = [
 
   // 13 · Manual attendance
   { section: '13 · Manual attendance', name: 'Manual check-in / check-out', method: 'POST', path: '/api/attendance/manual', kind: 'write', usedIn: 'Records → Manual entry, employee & day pages' },
+  { section: '13 · Manual attendance', name: 'Edit record time', method: 'PATCH', path: '/api/attendance/records/{id}/time', kind: 'write', usedIn: 'Records table, record panel, Missed check-out → Move check-out' },
   { section: '13 · Manual attendance', name: 'Cancel record', method: 'PATCH', path: '/api/attendance/records/{id}/cancel', kind: 'write', usedIn: 'Record detail panel, records table' },
 ];

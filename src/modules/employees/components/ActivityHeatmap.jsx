@@ -43,7 +43,7 @@ const formatTotal = (seconds) => (seconds >= 100 * 3600 ? `${formatNumber(Math.r
 
 const describe = (d) => {
   const day = formatDate(d.date, 'EEE, dd MMM yyyy');
-  if (!d.present) return { title: `No attendance on ${day}`, sub: d.weekend ? 'Weekend' : null };
+  if (!d.present) return { title: `No attendance on ${day}`, sub: d.weekend ? 'Week off' : null };
   const worked = d.seconds >= 60 ? formatDuration(d.seconds) : 'Under a minute';
   const parts = [`${d.checkIns} check-in${d.checkIns === 1 ? '' : 's'}`, d.first && `first ${formatTime(d.first)}`];
   if (d.incomplete) parts.push('missing check-out');
@@ -106,7 +106,7 @@ export function ActivityHeatmap({ employee }) {
                 value={stats.best ? formatDuration(stats.best.seconds) : '—'}
                 sub={stats.best ? formatDate(stats.best.date, 'EEE, dd MMM') : 'No attendance yet'}
               />
-              <StatTile label="Longest streak" value={`${stats.longest} day${stats.longest === 1 ? '' : 's'}`} sub="Weekends don't break it" />
+              <StatTile label="Longest streak" value={`${stats.longest} day${stats.longest === 1 ? '' : 's'}`} sub="Sundays don't break it" />
             </>
           )}
         </div>

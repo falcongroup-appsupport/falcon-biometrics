@@ -6,6 +6,8 @@ export const attendanceApi = {
   records: (params) => api.get('/api/attendance/records', { params: cleanParams(params) }).then(unwrap),
   record: (id) => api.get(`/api/attendance/records/${id}`).then(unwrap),
   cancel: (id, reason) => api.patch(`/api/attendance/records/${id}/cancel`, { reason }).then(unwrap),
+  /** PATCH /records/{id}/time — { attendanceTime (ISO with offset), reason } → record becomes EDITED */
+  editTime: (id, payload) => api.patch(`/api/attendance/records/${id}/time`, payload).then(unwrap),
   manual: (payload) => api.post('/api/attendance/manual', payload).then(unwrap),
 
   history: (employeeId, { page = 0, size = 10 } = {}) =>

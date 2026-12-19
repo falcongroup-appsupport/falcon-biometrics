@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarClock, ExternalLink, ShieldAlert, XCircle } from 'lucide-react';
+import { CalendarClock, ExternalLink, PencilLine, ShieldAlert, XCircle } from 'lucide-react';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
 import { Drawer } from '@/shared/ui/Modal';
@@ -22,6 +23,7 @@ import { formatSimilarity } from '@/shared/utils/format';
 import { AttendancePhoto, PhotoMeta } from './AttendancePhoto';
 import { AttendanceMap, toMapPoints } from './AttendanceMap';
 import { useAttendanceRecord } from '../hooks/useAttendance';
+import { EditAttendanceTimeModal } from './EditAttendanceTimeModal';
 
 const Section = ({ title, children }) => (
   <section>
@@ -35,9 +37,11 @@ const mono = (v) => (v ? <span className="font-mono text-xs break-all">{v}</span
 /**
  * Record detail panel. `record` may be a full list row or just { id } (from a ?record= link);
  * either way the latest version is loaded with GET /attendance/records/{id} (10.3).
+ * "Edit time" (PATCH /records/{id}/time) is built in for ADMIN/HR — pass canEdit={false} to hide it.
  */
-export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecord, canCancel, hideDayLink = false }) {
+export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecord, canCancel, canEdit = true, hideDayLink = false }) {
   const { user } = useAuth();
+  const [editing, setEditing] = useState(false);
   const fresh = useAttendanceRecord(initial?.id);
   const isFullRow = !!initial?.attendanceType;
   const record = fresh.data ?? (isFullRow ? initial : null);
@@ -49,20 +53,33 @@ export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecor
   const hasCoords = loc?.latitude != null && loc?.longitude != null;
   const mapUrl = hasCoords ? `https://www.google.com/maps?q=${loc.latitude},${loc.longitude}` : null;
   const cancellable = canCancel && record?.recordStatus !== 'CANCELLED';
-  const isManual = record?.attendanceSource === 'HR_MANUAL' || !!record?.reason || !!record?.reportedWorkLocation;
+  const editable = canEdit && can(user, 'editAttendance') && !!record && record.recordStatus !== 'CANCELLED';
+  const isEdited = record?.recordStatus === 'EDITED';
+  // On an edited record the backend stores the edit reason in manualReason
+  const isManual = record?.attendanceSource === 'HR_MANUAL' || (!isEdited && !!record?.reason) || !!record?.reportedWorkLocation;
   const isBiometric = record?.faceSimilarity != null || !!record?.matchedPose;
 
   return (
+    <>
     <Drawer
       open={!!initial}
       onClose={onClose}
       title="Attendance record"
       description={initial ? `#${initial.id}` : undefined}
       footer={
-        cancellable && (
-          <Button variant="danger" icon={XCircle} onClick={() => onCancelRecord(record)}>
-            Cancel record
-          </Button>
+        (editable || cancellable) && (
+          <>
+            {editable && (
+              <Button variant="secondary" icon={PencilLine} onClick={() => setEditing(true)}>
+                Edit time
+              </Button>
+            )}
+            {cancellable && (
+              <Button variant="danger" icon={XCircle} onClick={() => onCancelRecord(record)}>
+                Cancel record
+              </Button>
+            )}
+          </>
         )
       }
     >
@@ -149,11 +166,26 @@ export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecor
             </Section>
           )}
 
+          {isEdited && (
+            <Section title="Time edited">
+              <div className="mb-3 flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-800 dark:text-amber-300">
+                <PencilLine className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                HR changed this record's time. Working hours use the edited time.
+              </div>
+              <KeyValueGrid
+                rows={[
+                  { label: 'Reason', value: record.reason || '—' },
+                  { label: 'Edited at', value: formatDateTime(record.updatedAt) },
+                ]}
+              />
+            </Section>
+          )}
+
           {isManual && (
             <Section title="Manual entry">
               <KeyValueGrid
                 rows={[
-                  { label: 'Reason', value: record.reason || '—' },
+                  ...(isEdited ? [] : [{ label: 'Reason', value: record.reason || '—' }]),
                   { label: 'Reported work location', value: record.reportedWorkLocation || '—' },
                   { label: 'Recorded by', value: record.recordedByName || record.recordedBy || '—' },
                 ]}
@@ -215,5 +247,7 @@ export function AttendanceDetailDrawer({ record: initial, onClose, onCancelRecor
         </div>
       )}
     </Drawer>
+    <EditAttendanceTimeModal record={record} open={editing} onClose={() => setEditing(false)} />
+    </>
   );
 }

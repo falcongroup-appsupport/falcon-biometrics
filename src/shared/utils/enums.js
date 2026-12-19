@@ -20,8 +20,12 @@ export const ATTENDANCE_SOURCE = {
 
 export const RECORD_STATUS = {
   VALID: { label: 'Valid', tone: 'success' },
+  EDITED: { label: 'Edited', tone: 'warning' },
   CANCELLED: { label: 'Cancelled', tone: 'danger' },
 };
+
+/** VALID and EDITED records both count towards attendance; only CANCELLED is excluded */
+export const isCountedRecord = (r) => r?.recordStatus !== 'CANCELLED';
 
 export const FACE_POSES = ['FRONT', 'RIGHT', 'LEFT'];
 

@@ -146,7 +146,7 @@ export default function EmployeeDayPage() {
                     {Array.from({ length: 6 }).map((_, i) => (
                       <Skeleton key={i} className="h-12 w-full" />
                     ))}
-                  </div>
+              </div>            
                 ) : (
                   <DayStory
                     timeline={s.timeline ?? []}

@@ -21,14 +21,19 @@ export default defineConfig(({ mode }) => {
               { name: 'charts', test: /node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor|es-toolkit|@reduxjs|immer|reselect)[\\/]/ },
               { name: 'maps', test: /node_modules[\\/](leaflet|react-leaflet|@react-leaflet)[\\/]/ },
               { name: 'motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ },
-              { name: 'vendor', test: /node_modules[\\/]/ },
+              // Everything else — except the Excel/PDF export libraries, which stay in their own
+              // lazy chunks (loaded only when someone clicks Excel / PDF)
+              {
+                name: 'vendor',
+                test: /node_modules[\\/](?!(exceljs|jspdf|jspdf-autotable|fflate|fast-png|iobuffer|pako|canvg|html2canvas|dompurify|stackblur-canvas|rgbcolor|svg-pathdata|core-js|raf|performance-now)[\\/])/,
+              },
             ],
           },
         },
       },
     },
     server: {
-      // port: 5174,
+      port: 5174,
       // Optional: proxy /api to the backend in dev to avoid CORS.
       // Set VITE_DEV_PROXY_TARGET and leave VITE_API_BASE_URL empty.
       proxy: proxyTarget ? { '/api': { target: proxyTarget, changeOrigin: true } } : undefined,

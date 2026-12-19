@@ -20,6 +20,15 @@ export const REASON_OPTIONS = [
   'No internet',
 ];
 
+/** Reason chips for editing a record's time (PATCH /records/{id}/time) */
+export const EDIT_REASONS = [
+  'Incorrect attendance time',
+  'Forgot to check out, punched next morning',
+  'Missed punch out',
+  'Biometric error',
+  'Phone / device time wrong',
+];
+
 /** Falcon work locations */
 export const WORK_LOCATIONS = [
   'Head Office 804',

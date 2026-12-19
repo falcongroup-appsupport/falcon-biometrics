@@ -1,10 +1,16 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardBody } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Input } from '@/shared/forms/Fields';
 import { DataTable, Pagination } from '@/shared/tables/DataTable';
 import { currentMonthISO, todayISO } from '@/shared/utils/format';
-import { useAttendanceHistory } from '../hooks/useAttendance';
+import { fetchAllPages } from '@/shared/api/apiUtils';
+import { ExportButtons } from '@/shared/export/ExportButtons';
+import { attendanceKeys, useAttendanceHistory } from '../hooks/useAttendance';
+import { attendanceApi } from '../api/attendanceApi';
+import { normalizeAttendance } from '../utils/normalizeAttendance';
+import { dailyReport, employeeInfo, monthlyReport } from '../utils/reports';
 import { DailySummaryPanel } from './DailySummaryPanel';
 import { MonthlySummaryPanel } from './MonthlySummaryPanel';
 import { AttendanceDetailDrawer } from './AttendanceDetailDrawer';
@@ -49,21 +55,58 @@ function HistoryTable({ employeeId, canCancel, onCancelRecord }) {
 /**
  * Daily / monthly / history views shared by the employee detail page and "My attendance".
  * dayHref(date) → link to the full day page (omit where the viewer can't open it).
+ * `employee` (optional) adds code / company / department to exports and lets the daily export include punches.
  */
-export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancelRecord, dayHref, name }) {
+export function EmployeeAttendanceTabs({ employeeId, canCancel = false, onCancelRecord, dayHref, name, employee }) {
+  const qc = useQueryClient();
   const [tab, setTab] = useState('daily');
   const [date, setDate] = useState(todayISO);
   const [month, setMonth] = useState(currentMonthISO);
+  const info = employeeInfo(employee, name);
+
+  // Reuses the cached summary the tab is already showing (fetchQuery only hits the API when it's stale)
+  const buildReport = async () => {
+    if (tab === 'monthly') {
+      const data = await qc.fetchQuery({
+        queryKey: attendanceKeys.monthly(employeeId, month),
+        queryFn: () => attendanceApi.monthlySummary(employeeId, month),
+        staleTime: 30_000,
+      });
+      return monthlyReport(data, month, info);
+    }
+    const summary = await qc.fetchQuery({
+      queryKey: attendanceKeys.daily(employeeId, date),
+      queryFn: () => attendanceApi.dailySummary(employeeId, date),
+      staleTime: 30_000,
+    });
+    // Individual punches (location, face match, reason) — needs the employee code and records access
+    let punches = [];
+    if (info.code) {
+      try {
+        const items = await fetchAllPages((p) =>
+          attendanceApi.records({ keyword: info.code, fromDate: date, toDate: date, sortBy: 'attendanceTime', sortDirection: 'ASC', ...p }),
+        );
+        punches = items.map(normalizeAttendance).filter((r) => String(r.employeeId) === String(employeeId));
+      } catch {
+        punches = []; // summary-only export
+      }
+    }
+    return dailyReport(summary, punches, date, info);
+  };
 
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
-        {tab === 'daily' && (
-          <Input type="date" aria-label="Date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value || todayISO())} wrapperClassName="w-44" />
-        )}
-        {tab === 'monthly' && (
-          <Input type="month" aria-label="Month" value={month} max={currentMonthISO()} onChange={(e) => setMonth(e.target.value || currentMonthISO())} wrapperClassName="w-44" />
+        {tab !== 'history' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {tab === 'daily' ? (
+              <Input type="date" aria-label="Date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value || todayISO())} wrapperClassName="w-44" />
+            ) : (
+              <Input type="month" aria-label="Month" value={month} max={currentMonthISO()} onChange={(e) => setMonth(e.target.value || currentMonthISO())} wrapperClassName="w-44" />
+            )}
+            <ExportButtons getReport={buildReport} />
+          </div>
         )}
       </div>
       {tab === 'history' ? (

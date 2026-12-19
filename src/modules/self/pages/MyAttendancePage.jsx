@@ -14,7 +14,7 @@ export default function MyAttendancePage() {
     <>
       <PageHeader eyebrow="My attendance" title={`Hello, ${user?.fullName || user?.username}`} description="Your working hours, breaks and attendance history." />
       {employeeId ? (
-        <EmployeeAttendanceTabs employeeId={employeeId} name={user?.fullName || user?.username} />
+        <EmployeeAttendanceTabs employeeId={employeeId} name={user?.fullName || user?.username} employee={user?.employee} />
       ) : (
         <Card>
           <EmptyState

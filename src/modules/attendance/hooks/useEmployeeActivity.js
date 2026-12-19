@@ -4,14 +4,15 @@ import { addDays, format, startOfWeek, subWeeks } from 'date-fns';
 import { fetchAllPages } from '@/shared/api/apiUtils';
 import { attendanceTimeOf } from '@/shared/utils/entity';
 import { todayISO } from '@/shared/utils/format';
+import { isCountedRecord } from '@/shared/utils/enums';
 import { attendanceApi } from '../api/attendanceApi';
 import { normalizeAttendance } from '../utils/normalizeAttendance';
 
 /** Longest view is 53 weeks; shorter views slice the same data, so it's fetched once */
 export const ACTIVITY_WEEKS = 53;
 
-/** UAE weekend — empty Saturdays/Sundays don't break a streak */
-const isWeekend = (date) => date.getDay() === 0 || date.getDay() === 6;
+/** Week off — Sunday, matching the backend's monthly summary (Saturdays are working days) */
+const isWeekend = (date) => date.getDay() === 0;
 
 /**
  * Worked time per day from raw records, pairing each check-in with the next check-out
@@ -45,7 +46,7 @@ function summariseDay(records, dateKey, now) {
 
 /**
  * Attendance activity for one employee over the last `weeks` weeks (Mon–Sun columns, ending this week).
- * Source: GET /attendance/records?keyword={code}&fromDate&toDate&recordStatus=VALID (all pages).
+ * Source: GET /attendance/records?keyword={code}&fromDate&toDate (all pages); VALID + EDITED count, CANCELLED is dropped.
  */
 export function useEmployeeActivity(employee, weeks) {
   const employeeId = employee?.id;
@@ -59,9 +60,10 @@ export function useEmployeeActivity(employee, weeks) {
     queryKey: ['attendance', 'activity', String(employeeId), fromDate, toDate],
     queryFn: () =>
       fetchAllPages((p) =>
-        attendanceApi.records({ keyword: code, fromDate, toDate, recordStatus: 'VALID', sortBy: 'attendanceTime', sortDirection: 'ASC', ...p }),
+        attendanceApi.records({ keyword: code, fromDate, toDate, sortBy: 'attendanceTime', sortDirection: 'ASC', ...p }),
       ),
-    select: (items) => items.map(normalizeAttendance).filter((r) => String(r.employeeId) === String(employeeId)),
+    select: (items) =>
+      items.map(normalizeAttendance).filter((r) => isCountedRecord(r) && String(r.employeeId) === String(employeeId)),
     enabled: !!employeeId && !!code,
     staleTime: 5 * 60_000,
   });

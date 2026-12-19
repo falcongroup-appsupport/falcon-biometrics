@@ -13,6 +13,7 @@ export const ACCESS = {
   attendanceImage: [ADMIN, HR],
   manualAttendance: [ADMIN, HR],
   cancelAttendance: [ADMIN, HR],
+  editAttendance: [ADMIN, HR],
   employees: [ADMIN, HR],
   approvals: [ADMIN, HR],
   resetBiometrics: [ADMIN, HR],

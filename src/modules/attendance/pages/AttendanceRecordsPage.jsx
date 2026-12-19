@@ -1,22 +1,33 @@
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { ClipboardPen, Eye, FilterX, RotateCw, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { CalendarDays, ClipboardPen, Clock4, Eye, FilterX, LogOut, PencilLine, RotateCw, Undo2, XCircle } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Card } from '@/shared/ui/Card';
 import { Tabs } from '@/shared/ui/Tabs';
 import { Button } from '@/shared/ui/Button';
+import { Badge } from '@/shared/ui/Badge';
+import { EmptyState } from '@/shared/ui/Feedback';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { DataTable, Pagination } from '@/shared/tables/DataTable';
 import { Input, SearchInput, Select } from '@/shared/forms/Fields';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { can } from '@/shared/auth/roles';
-import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, toOptions } from '@/shared/utils/enums';
-import { todayISO } from '@/shared/utils/format';
+import { ATTENDANCE_SOURCE, ATTENDANCE_TYPE, PAGE_SIZE, toOptions } from '@/shared/utils/enums';
+import { formatDate, formatDuration, formatTime, todayISO } from '@/shared/utils/format';
+import { attendanceTimeOf, employeeCode, employeeIdOf, employeeName } from '@/shared/utils/entity';
 import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
-import { useAttendanceRecords, useCancelAttendance } from '../hooks/useAttendance';
+import { fetchAllPages } from '@/shared/api/apiUtils';
+import { ExportButtons } from '@/shared/export/ExportButtons';
+import { attendanceApi } from '../api/attendanceApi';
+import { normalizeAttendance } from '../utils/normalizeAttendance';
+import { missedReport, recordsReport } from '../utils/reports';
+import { useAttendanceRecords, useCancelAttendance, useValidRecordsInRange } from '../hooks/useAttendance';
 import { AttendanceDetailDrawer } from '../components/AttendanceDetailDrawer';
 import { ManualAttendanceModal } from '../components/ManualAttendanceModal';
+import { EditAttendanceTimeModal } from '../components/EditAttendanceTimeModal';
+import { MISSED_PUNCH } from '../constants/manualAttendance';
+import { findMissedCheckouts, readCutoff, saveCutoff, shiftDay, suggestedCheckout } from '../utils/missedCheckout';
 import {
   employeeColumn,
   faceMatchColumn,
@@ -28,11 +39,7 @@ import {
   typeColumn,
 } from '../components/attendanceColumns';
 
-const STATUS_TABS = [
-  { value: 'ALL', label: 'All records' },
-  { value: 'VALID', label: 'Valid' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-];
+const MISSED = 'MISSED_CHECKOUT';
 
 const initialFilters = () => ({
   companyId: '',
@@ -43,13 +50,31 @@ const initialFilters = () => ({
   attendanceSource: '',
 });
 
+/** Current time, ticking every minute — so today's missed check-outs appear when the cutoff passes */
+function useNow(intervalMs = 60_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+/** "23:00" → "11:00 PM" */
+const cutoffLabel = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return formatTime(new Date(2000, 0, 1, h, m));
+};
+
 export default function AttendanceRecordsPage() {
   const { user } = useAuth();
+  const now = useNow();
   const [recordStatus, setRecordStatus] = useState('ALL');
   const [filters, setFilters] = useState(initialFilters);
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState({ by: 'attendanceTime', direction: 'DESC' });
+  const [cutoff, setCutoffState] = useState(readCutoff);
   // Open record lives in the URL (?record=ID) so a record can be linked/shared — loaded via GET /records/{id}
   const [searchParams, setSearchParams] = useSearchParams();
   const recordParam = searchParams.get('record');
@@ -72,8 +97,10 @@ export default function AttendanceRecordsPage() {
     );
   };
   const [cancelTarget, setCancelTarget] = useState(null);
-  const [manualOpen, setManualOpen] = useState(false);
+  const [manual, setManual] = useState(null); // null | { employee?, defaults?, title? }
+  const [editTarget, setEditTarget] = useState(null); // null | { record, defaults? }
 
+  const isMissed = recordStatus === MISSED;
   const debouncedKeyword = useDebounce(keyword.trim());
   const companies = useCompanyOptions();
   const departments = useDepartmentOptions(filters.companyId);
@@ -83,18 +110,61 @@ export default function AttendanceRecordsPage() {
     () => ({
       ...filters,
       keyword: debouncedKeyword,
-      recordStatus,
+      recordStatus: isMissed ? 'ALL' : recordStatus,
       page,
       sortBy: sort.by,
       sortDirection: sort.direction,
     }),
-    [filters, debouncedKeyword, recordStatus, page, sort],
+    [filters, debouncedKeyword, recordStatus, isMissed, page, sort],
   );
 
-  const { data, isLoading, isFetching, error, refetch } = useAttendanceRecords(params);
+  const records = useAttendanceRecords(params, { enabled: !isMissed });
+
+  // Missed check-outs: every counted punch in the range, grouped per employee per day (type/source filters don't apply).
+  // Loaded one day past the range so a check-out made the next morning can be found and moved back.
+  const today = todayISO();
+  const missedToDate = filters.toDate || today;
+  const fetchToDate = missedToDate < today ? shiftDay(missedToDate, 1) : missedToDate;
+  const validInRange = useValidRecordsInRange({
+    fromDate: filters.fromDate,
+    toDate: fetchToDate,
+    companyId: filters.companyId,
+    departmentId: filters.departmentId,
+    keyword: debouncedKeyword,
+  });
+  const missedRows = useMemo(
+    () => findMissedCheckouts(validInRange.data ?? [], { cutoff, now, toDate: missedToDate }),
+    [validInRange.data, cutoff, now, missedToDate],
+  );
+  const missedPage = useMemo(() => {
+    const totalPages = Math.ceil(missedRows.length / PAGE_SIZE);
+    const safePage = Math.min(page, Math.max(0, totalPages - 1));
+    return {
+      items: missedRows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE),
+      page: safePage,
+      totalPages,
+      total: missedRows.length,
+      size: PAGE_SIZE,
+    };
+  }, [missedRows, page]);
+
+  const statusTabs = [
+    { value: 'ALL', label: 'All records' },
+    { value: 'VALID', label: 'Valid' },
+    { value: 'EDITED', label: 'Edited' },
+    { value: 'CANCELLED', label: 'Cancelled' },
+    { value: MISSED, label: 'Missed check-out', count: validInRange.data ? missedRows.length : undefined },
+  ];
 
   const setFilter = (key, value) => {
     setFilters((f) => ({ ...f, [key]: value, ...(key === 'companyId' ? { departmentId: '' } : {}) }));
+    setPage(0);
+  };
+
+  const setCutoff = (value) => {
+    if (!/^\d{2}:\d{2}$/.test(value)) return;
+    setCutoffState(value);
+    saveCutoff(value);
     setPage(0);
   };
 
@@ -106,8 +176,33 @@ export default function AttendanceRecordsPage() {
   };
 
   const canCancel = can(user, 'cancelAttendance');
+  const canManual = can(user, 'manualAttendance');
+  const canEdit = can(user, 'editAttendance');
 
-  const columns = [
+  // Next-morning check-out → move it back to the missed day (PATCH /records/{id}/time)
+  const moveCheckout = (row) =>
+    setEditTarget({
+      record: row.nextDayCheckout,
+      defaults: {
+        attendanceTime: suggestedCheckout(row),
+        reason: 'Forgot to check out, punched next morning',
+        note: `${employeeName(row) || 'This employee'} checked in on ${formatDate(row.day, 'EEE, dd MMM')} but punched out the next morning at ${formatTime(attendanceTimeOf(row.nextDayCheckout))}. Set the real check-out time on ${formatDate(row.day, 'EEE, dd MMM')} to close that day.`,
+      },
+    });
+
+  const openCheckout = (row) =>
+    setManual({
+      title: 'Add missed check-out',
+      employee: { id: employeeIdOf(row), fullName: employeeName(row), employeeCode: employeeCode(row) },
+      defaults: {
+        attendanceType: 'CHECK_OUT',
+        attendanceTime: suggestedCheckout(row),
+        reason: MISSED_PUNCH.CHECK_OUT,
+        reportedWorkLocation: row.reportedWorkLocation ?? '',
+      },
+    });
+
+  const recordColumns = [
     employeeColumn,
     timeColumn,
     typeColumn,
@@ -125,6 +220,20 @@ export default function AttendanceRecordsPage() {
           <Button size="icon" variant="ghost" aria-label="View record" onClick={(e) => { e.stopPropagation(); setSelected(r); }}>
             <Eye className="size-4" />
           </Button>
+          {canEdit && r.recordStatus !== 'CANCELLED' && (
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Edit time"
+              title="Edit time"
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditTarget({ record: r });
+              }}
+            >
+              <PencilLine className="size-4" />
+            </Button>
+          )}
           {canCancel && r.recordStatus !== 'CANCELLED' && (
             <Button
               size="icon"
@@ -144,6 +253,108 @@ export default function AttendanceRecordsPage() {
     },
   ];
 
+  const missedColumns = [
+    employeeColumn,
+    {
+      key: 'day',
+      header: 'Day',
+      className: 'whitespace-nowrap',
+      cell: (r) => (
+        <div className="tabular leading-tight">
+          <p className="font-medium">{formatDate(r.day, 'EEE, dd MMM')}</p>
+          <p className="text-xs text-ink-faint">{formatDate(r.day, 'yyyy')}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'lastIn',
+      header: 'Last check-in',
+      className: 'whitespace-nowrap',
+      cell: (r) => (
+        <div className="tabular leading-tight">
+          <p className="font-medium">{formatTime(r.lastIn)}</p>
+          <p className="text-xs text-ink-faint">
+            {r.checkIns > 1 ? `First in ${formatTime(r.firstIn)} · ${r.punches} punches` : 'Only punch of the day'}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'open',
+      header: 'Check-out',
+      className: 'whitespace-nowrap',
+      cell: (r) => (
+        <div className="leading-tight">
+          {r.nextDayCheckout ? (
+            <Badge tone="warning" dot>
+              Next morning {formatTime(attendanceTimeOf(r.nextDayCheckout))}
+            </Badge>
+          ) : (
+            <Badge tone="danger" dot>
+              Missing
+            </Badge>
+          )}
+          <p className="tabular mt-1 text-xs text-ink-faint">Open {formatDuration(r.openSeconds)}</p>
+        </div>
+      ),
+    },
+    orgColumn,
+    locationColumn,
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      cell: (r) => {
+        const id = employeeIdOf(r);
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {id && (
+              <Link
+                to={`/employees/${id}/day?date=${r.day}`}
+                aria-label="Open day details"
+                title="Day details"
+                onClick={(e) => e.stopPropagation()}
+                className="grid size-9 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-4 focus-visible:ring-zinc-400/30 focus-visible:outline-none"
+              >
+                <CalendarDays className="size-4" />
+              </Link>
+            )}
+            <Button size="icon" variant="ghost" aria-label="View last check-in" title="View last check-in" onClick={(e) => { e.stopPropagation(); setSelected(r); }}>
+              <Eye className="size-4" />
+            </Button>
+            {r.nextDayCheckout && canEdit ? (
+              <Button
+                size="sm"
+                icon={Undo2}
+                className="ml-1 whitespace-nowrap"
+                title="Move the next-morning check-out back to this day"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  moveCheckout(r);
+                }}
+              >
+                Move check-out
+              </Button>
+            ) : canManual && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={LogOut}
+                className="ml-1 whitespace-nowrap"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openCheckout(r);
+                }}
+              >
+                Add check-out
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
   const confirmCancel = (reason) =>
     cancelMutation.mutate(
       { id: cancelTarget.id, reason },
@@ -155,6 +366,26 @@ export default function AttendanceRecordsPage() {
       },
     );
 
+  // Export: the whole filtered list (every page), or the missed check-out rows
+  const exportFilters = () => ({
+    ...filters,
+    keyword: debouncedKeyword,
+    companyName: companies.options?.find((o) => String(o.value) === String(filters.companyId))?.label,
+    departmentName: departments.options?.find((o) => String(o.value) === String(filters.departmentId))?.label,
+  });
+  const buildReport = async () => {
+    if (isMissed) return missedReport(missedRows, exportFilters(), cutoffLabel(cutoff));
+    const { page: _page, ...all } = params;
+    const items = await fetchAllPages((p) => attendanceApi.records({ ...all, ...p }));
+    const label = statusTabs.find((t) => t.value === recordStatus)?.label ?? 'All records';
+    return recordsReport(items.map(normalizeAttendance), exportFilters(), label);
+  };
+
+  const active = isMissed ? validInRange : records;
+  const tableData = isMissed ? missedPage : records.data;
+  const rangeIncludesToday = filters.fromDate <= today && (!filters.toDate || filters.toDate >= today);
+  const todayPending = rangeIncludesToday && now.getHours() * 60 + now.getMinutes() < Number(cutoff.slice(0, 2)) * 60 + Number(cutoff.slice(3));
+
   return (
     <>
       <PageHeader
@@ -163,11 +394,12 @@ export default function AttendanceRecordsPage() {
         description="Biometric and manual check-ins across every company and device."
         actions={
           <>
-            <Button variant="secondary" icon={RotateCw} onClick={() => refetch()} loading={isFetching && !isLoading}>
+            <ExportButtons getReport={buildReport} disabled={!(isMissed ? missedRows.length : records.data?.total ?? records.data?.items?.length)} size="md" />
+            <Button variant="secondary" icon={RotateCw} onClick={() => active.refetch()} loading={active.isFetching && !active.isLoading}>
               Refresh
             </Button>
-            {can(user, 'manualAttendance') && (
-              <Button icon={ClipboardPen} onClick={() => setManualOpen(true)}>
+            {canManual && (
+              <Button icon={ClipboardPen} onClick={() => setManual({})}>
                 Manual entry
               </Button>
             )}
@@ -176,7 +408,7 @@ export default function AttendanceRecordsPage() {
       />
 
       <Tabs
-        tabs={STATUS_TABS}
+        tabs={statusTabs}
         value={recordStatus}
         onChange={(v) => {
           setRecordStatus(v);
@@ -200,30 +432,83 @@ export default function AttendanceRecordsPage() {
           <Input type="date" aria-label="To date" value={filters.toDate} min={filters.fromDate || undefined} onChange={(e) => setFilter('toDate', e.target.value)} />
           <Select aria-label="Company" placeholder="All companies" options={companies.options} value={filters.companyId} onChange={(e) => setFilter('companyId', e.target.value)} />
           <Select aria-label="Department" placeholder="All departments" options={departments.options} value={filters.departmentId} onChange={(e) => setFilter('departmentId', e.target.value)} />
-          <Select aria-label="Type" placeholder="All types" options={toOptions(ATTENDANCE_TYPE)} value={filters.attendanceType} onChange={(e) => setFilter('attendanceType', e.target.value)} />
+          {isMissed ? (
+            <label className="flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-ink-muted focus-within:border-brand-600">
+              <Clock4 className="size-4 shrink-0 text-ink-faint" aria-hidden="true" />
+              <span className="whitespace-nowrap">Missing after</span>
+              <input
+                type="time"
+                value={cutoff}
+                onChange={(e) => setCutoff(e.target.value)}
+                className="tabular min-w-0 flex-1 bg-transparent text-right font-medium text-ink outline-none"
+                aria-label="Count as missed check-out after"
+              />
+            </label>
+          ) : (
+            <Select aria-label="Type" placeholder="All types" options={toOptions(ATTENDANCE_TYPE)} value={filters.attendanceType} onChange={(e) => setFilter('attendanceType', e.target.value)} />
+          )}
           <div className="flex gap-2">
-            <Select aria-label="Source" placeholder="All sources" options={toOptions(ATTENDANCE_SOURCE)} value={filters.attendanceSource} onChange={(e) => setFilter('attendanceSource', e.target.value)} wrapperClassName="flex-1" />
+            {isMissed ? (
+              <div className="flex-1" />
+            ) : (
+              <Select aria-label="Source" placeholder="All sources" options={toOptions(ATTENDANCE_SOURCE)} value={filters.attendanceSource} onChange={(e) => setFilter('attendanceSource', e.target.value)} wrapperClassName="flex-1" />
+            )}
             <Button size="icon" variant="secondary" aria-label="Reset filters" title="Reset filters" onClick={resetFilters}>
               <FilterX className="size-4" />
             </Button>
           </div>
         </div>
 
+        {isMissed && (
+          <p className="flex items-start gap-2 border-b border-line bg-surface-2/50 px-4 py-2.5 text-xs text-ink-muted">
+            <LogOut className="mt-0.5 size-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+            <span>
+              Employees whose last punch of the day is a check-in. A day is listed once it passes{' '}
+              <span className="font-medium text-ink">{cutoffLabel(cutoff)}</span>
+              {todayPending && ' — today will show up after that time'}. If they punched out the next morning, use{' '}
+              <span className="font-medium text-ink">Move check-out</span> to put it back on the right day.
+            </span>
+          </p>
+        )}
+
         <DataTable
-          columns={columns}
-          rows={data?.items ?? []}
-          loading={isLoading}
-          error={error}
-          onRetry={refetch}
+          columns={isMissed ? missedColumns : recordColumns}
+          rows={tableData?.items ?? []}
+          loading={active.isLoading}
+          error={active.error}
+          onRetry={active.refetch}
           onRowClick={setSelected}
           highlightKey={selected?.id}
-          sort={sort}
-          onSortChange={(s) => {
-            setSort(s);
-            setPage(0);
-          }}
+          sort={isMissed ? undefined : sort}
+          onSortChange={
+            isMissed
+              ? undefined
+              : (s) => {
+                  setSort(s);
+                  setPage(0);
+                }
+          }
+          empty={
+            isMissed ? (
+              <EmptyState
+                icon={LogOut}
+                title="No missed check-outs"
+                description={
+                  todayPending
+                    ? `Everyone checked out on the selected days. Today is checked after ${cutoffLabel(cutoff)}.`
+                    : 'Everyone checked out on the selected days.'
+                }
+              />
+            ) : undefined
+          }
         />
-        <Pagination page={data?.page ?? page} totalPages={data?.totalPages} total={data?.total} size={data?.size ?? 10} onChange={setPage} />
+        <Pagination
+          page={tableData?.page ?? page}
+          totalPages={tableData?.totalPages}
+          total={tableData?.total}
+          size={tableData?.size ?? PAGE_SIZE}
+          onChange={setPage}
+        />
       </Card>
 
       <AttendanceDetailDrawer
@@ -245,7 +530,20 @@ export default function AttendanceRecordsPage() {
         reasonPlaceholder="e.g. Incorrect attendance entry"
       />
 
-      <ManualAttendanceModal open={manualOpen} onClose={() => setManualOpen(false)} />
+      <ManualAttendanceModal
+        open={!!manual}
+        onClose={() => setManual(null)}
+        employee={manual?.employee}
+        defaults={manual?.defaults}
+        title={manual?.title}
+      />
+
+      <EditAttendanceTimeModal
+        record={editTarget?.record}
+        defaults={editTarget?.defaults}
+        open={!!editTarget}
+        onClose={() => setEditTarget(null)}
+      />
     </>
   );
 }

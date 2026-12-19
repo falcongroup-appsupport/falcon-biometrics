@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { fetchAllPages, getErrorMessage } from '@/shared/api/apiUtils';
-import { PAGE_SIZE } from '@/shared/utils/enums';
+import { PAGE_SIZE, isCountedRecord } from '@/shared/utils/enums';
 import { attendanceApi } from '../api/attendanceApi';
 import { normalizeAttendance, toAttendancePage } from '../utils/normalizeAttendance';
 
@@ -9,6 +9,7 @@ export const attendanceKeys = {
   all: ['attendance'],
   records: (params) => ['attendance', 'records', params],
   allRecords: (params) => ['attendance', 'records-all', params],
+  missed: (params) => ['attendance', 'missed-checkout', params],
   record: (id) => ['attendance', 'record', String(id)],
   history: (employeeId, page) => ['attendance', 'history', String(employeeId), page],
   day: (employeeId, date) => ['attendance', 'day', String(employeeId), date],
@@ -37,6 +38,24 @@ export function useAllAttendanceRecords(params, options = {}) {
     queryKey: attendanceKeys.allRecords(params),
     queryFn: () => fetchAllPages((p) => attendanceApi.records({ ...params, ...p })),
     select: (items) => items.map(normalizeAttendance),
+    ...options,
+  });
+}
+
+/**
+ * Every counted record (VALID + EDITED) in the range, oldest first — input for the "Missed check-out" tab.
+ * Pass the range already widened by a day so next-morning check-outs are visible.
+ * Refreshes every minute so today's list appears once the cutoff passes.
+ */
+export function useValidRecordsInRange({ fromDate, toDate, companyId, departmentId, keyword }, options = {}) {
+  const params = { fromDate, toDate, companyId, departmentId, keyword };
+  return useQuery({
+    queryKey: attendanceKeys.missed(params),
+    queryFn: () =>
+      fetchAllPages((p) => attendanceApi.records({ ...params, sortBy: 'attendanceTime', sortDirection: 'ASC', ...p })),
+    select: (items) => items.map(normalizeAttendance).filter(isCountedRecord),
+    refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
     ...options,
   });
 }
@@ -134,6 +153,20 @@ export function useCreateManualAttendance() {
 }
 
 /** PATCH /attendance/records/{id}/cancel (13.3) */
+/** PATCH /records/{id}/time — fix a punch time (e.g. a next-morning check-out moved back to the missed day) */
+export function useEditAttendanceTime() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, attendanceTime, reason }) => attendanceApi.editTime(id, { attendanceTime, reason }),
+    onSuccess: () => {
+      // Records, summaries, history, heatmap and dashboard all live under ['attendance']
+      qc.invalidateQueries({ queryKey: attendanceKeys.all });
+      toast.success('Attendance time updated');
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+}
+
 export function useCancelAttendance() {
   const qc = useQueryClient();
   return useMutation({

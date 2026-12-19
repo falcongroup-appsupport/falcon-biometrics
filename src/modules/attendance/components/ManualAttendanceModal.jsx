@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Check, ClipboardPen, MapPin } from 'lucide-react';
+import { ClipboardPen, MapPin } from 'lucide-react';
 import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { Input, Segmented, Select, Textarea } from '@/shared/forms/Fields';
 import { newRequestId } from '@/shared/api/apiUtils';
-import { cn } from '@/shared/utils/cn';
 import { toDateTimeLocal, toOffsetISO } from '@/shared/utils/format';
 import { employeeCode, employeeName } from '@/shared/utils/entity';
 import { useApprovedEmployees } from '@/modules/employees/hooks/useEmployees';
 import { useCreateManualAttendance } from '../hooks/useAttendance';
+import { QuickChips } from './QuickChips';
 import { MISSED_PUNCH, REASON_OPTIONS, WORK_LOCATIONS } from '../constants/manualAttendance';
 
 const schema = z.object({
@@ -25,41 +25,13 @@ const schema = z.object({
   reportedWorkLocation: z.string().trim().max(150, 'Keep the location under 150 characters').optional(),
 });
 
-/** Single-select chip row that fills a text field; clicking the selected chip clears it */
-function QuickChips({ label, options, value, onPick, icon: Icon }) {
-  const current = (value ?? '').trim().toLowerCase();
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
-      {options.map((option) => {
-        const selected = current === option.toLowerCase();
-        return (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onPick(selected ? '' : option)}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-              'focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
-              selected
-                ? 'border-brand-600 bg-brand-600 text-white'
-                : 'border-line bg-surface text-ink-muted hover:border-ink-faint hover:text-ink',
-            )}
-          >
-            {selected ? <Check className="size-3" aria-hidden="true" /> : Icon && <Icon className="size-3" aria-hidden="true" />}
-            {option}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /**
  * HR manual check-in / check-out (section 13).
  * Pass `employee` to lock the employee (e.g. from the employee detail page).
+ * Pass `defaults` ({ attendanceType, attendanceTime: Date, reason, reportedWorkLocation }) to prefill —
+ * e.g. a missed check-out.
  */
-export function ManualAttendanceModal({ open, onClose, employee }) {
+export function ManualAttendanceModal({ open, onClose, employee, defaults, title = 'Manual attendance' }) {
   const mutation = useCreateManualAttendance();
   const { data: employees = [], isLoading } = useApprovedEmployees();
   const [filter, setFilter] = useState('');
@@ -87,13 +59,13 @@ export function ManualAttendanceModal({ open, onClose, employee }) {
       setFilter('');
       reset({
         employeeId: employee?.id ? String(employee.id) : '',
-        attendanceType: 'CHECK_IN',
-        attendanceTime: toDateTimeLocal(),
-        reason: '',
-        reportedWorkLocation: '',
+        attendanceType: defaults?.attendanceType ?? 'CHECK_IN',
+        attendanceTime: toDateTimeLocal(defaults?.attendanceTime ?? new Date()),
+        reason: defaults?.reason ?? '',
+        reportedWorkLocation: defaults?.reportedWorkLocation ?? '',
       });
     }
-  }, [open, employee, reset]);
+  }, [open, employee, defaults, reset]);
 
   // "Missed punch in" ↔ "Missed punch out" follows the selected type
   const reasonOptions = useMemo(() => [MISSED_PUNCH[attendanceType] ?? MISSED_PUNCH.CHECK_IN, ...REASON_OPTIONS], [attendanceType]);
@@ -133,7 +105,7 @@ export function ManualAttendanceModal({ open, onClose, employee }) {
     <Modal
       open={open}
       onClose={mutation.isPending ? undefined : onClose}
-      title="Manual attendance"
+      title={title}
       description="Record a missed biometric check-in or check-out. Your user is logged for audit."
       size="md"
       footer={

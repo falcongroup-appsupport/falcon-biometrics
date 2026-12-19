@@ -4,6 +4,7 @@ import { useApprovedEmployees, usePendingEmployees } from '@/modules/employees/h
 import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/hooks/useOrganization';
 import { attendanceTimeOf, companyIdOf, companyNameOf, departmentIdOf, departmentNameOf, locationOf } from '@/shared/utils/entity';
 import { todayISO } from '@/shared/utils/format';
+import { isCountedRecord } from '@/shared/utils/enums';
 
 const time = (r) => new Date(attendanceTimeOf(r)).getTime();
 const inScope = (x, companyId, departmentId) =>
@@ -12,7 +13,7 @@ const inScope = (x, companyId, departmentId) =>
 
 /**
  * Everything the dashboard shows, computed from confirmed endpoints:
- *  - GET /attendance/records (all pages, VALID, the selected day + filters)
+ *  - GET /attendance/records (all pages, the selected day + filters; VALID + EDITED count, CANCELLED dropped)
  *  - GET /employees/approved (all pages) — the expected workforce
  *  - GET /employees/pending  (all pages)
  *
@@ -24,7 +25,7 @@ export function useDashboardData({ date, companyId, departmentId }) {
   const live = { refetchInterval: isToday ? 60_000 : false };
 
   const recordsQ = useAllAttendanceRecords(
-    { fromDate: date, toDate: date, companyId, departmentId, recordStatus: 'VALID', sortBy: 'attendanceTime', sortDirection: 'ASC' },
+    { fromDate: date, toDate: date, companyId, departmentId, sortBy: 'attendanceTime', sortDirection: 'ASC' },
     live,
   );
   const approvedQ = useApprovedEmployees();
@@ -33,7 +34,7 @@ export function useDashboardData({ date, companyId, departmentId }) {
   const departments = useDepartmentOptions(companyId);
 
   const model = useMemo(() => {
-    const records = (recordsQ.data ?? []).slice().sort((a, b) => time(a) - time(b));
+    const records = (recordsQ.data ?? []).filter(isCountedRecord).sort((a, b) => time(a) - time(b));
     const workforce = (approvedQ.data ?? []).filter((e) => e.attendanceEnabled !== false && inScope(e, companyId, departmentId));
 
     // Group the day's records per employee
