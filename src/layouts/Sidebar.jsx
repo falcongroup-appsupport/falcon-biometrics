@@ -184,11 +184,11 @@ function SidebarContent({ collapsed = false, onNavigate, onHover }) {
                               collapsed ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5',
                               isActive
                                 ? locked
-                                  ? 'bg-white/[0.08] font-medium text-white/80'
+                                  ? 'bg-white/8 font-medium text-white/80'
                                   : 'bg-brand-600 font-medium text-white shadow-sm shadow-black/20'
                                 : locked
-                                  ? 'text-white/40 hover:bg-white/[0.04] hover:text-white/60'
-                                  : 'text-white/75 hover:bg-white/[0.06] hover:text-white',
+                                  ? 'text-white/40 hover:bg-white/4 hover:text-white/60'
+                                  : 'text-white/75 hover:bg-white/6 hover:text-white',
                             )
                           }
                         >

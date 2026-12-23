@@ -16,6 +16,7 @@ const DepartmentsPage = lazy(() => import('@/modules/organization/pages/Departme
 const UsersPage = lazy(() => import('@/modules/users/pages/UsersPage'));
 const MyAttendancePage = lazy(() => import('@/modules/self/pages/MyAttendancePage'));
 const ApiCheckPage = lazy(() => import('@/modules/system/pages/ApiCheckPage'));
+const ReportsPage = lazy(() => import('@/modules/reports/pages/ReportsPage'));
 
 const withSuspense = (el) => <Suspense fallback={<FullPageLoader />}>{el}</Suspense>;
 
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
           { index: true, element: <HomeRedirect /> },
           guarded('dashboard', '/dashboard', <DashboardPage />),
           guarded('attendance', '/attendance', <AttendanceRecordsPage />),
+          guarded('reports', '/reports', <ReportsPage />),
           guarded('employees', '/employees', <EmployeesPage />),
           guarded('employees', '/employees/:id', <EmployeeDetailPage />),
           guarded('employees', '/employees/:id/day', <EmployeeDayPage />),

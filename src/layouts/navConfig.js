@@ -1,6 +1,7 @@
 import {
   Building2,
   CalendarCheck,
+  FileBarChart,
   ClipboardCheck,
   LayoutDashboard,
   Network,
@@ -27,6 +28,12 @@ export const NAV_GROUPS = [
     items: [
       { to: '/attendance', label: 'Attendance Records', icon: CalendarCheck, permission: 'attendance', description: 'Check-ins, check-outs and missed check-outs' },
       { to: '/my-attendance', label: 'My Attendance', icon: UserRound, permission: 'myAttendance', description: 'Your hours and history', hideWhenLocked: true },
+    ],
+  },
+  {
+    label: 'Reports',
+    items: [
+      { to: '/reports', label: 'Reports', icon: FileBarChart, permission: 'reports', description: 'Daily, monthly and custom reports — Excel and PDF' },
     ],
   },
   {

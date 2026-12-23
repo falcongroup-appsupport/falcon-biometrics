@@ -271,3 +271,69 @@ export function DateRangeNavigator({ from, to, onChange, className }) {
     </div>
   );
 }
+
+/* ───────────────────────── from / to ───────────────────────── */
+
+/**
+ * ‹ From → To › with quick picks (Last 7 days, Last 30 days, This month, Last month).
+ * The arrows move the whole range back or forward by its own length. Future dates are blocked.
+ */
+export function FromToNavigator({ from, to, onChange, className }) {
+  const today = todayISO();
+  const t = parseISO(today);
+  const length = Math.max(1, Math.round((parseISO(to) - parseISO(from)) / 86_400_000) + 1);
+  const shift = (dir) => {
+    const next = { from: iso(addDays(parseISO(from), dir * length)), to: iso(addDays(parseISO(to), dir * length)) };
+    onChange(next.to > today ? { from: next.from > today ? today : next.from, to: today } : next);
+  };
+  const label = (v) => format(parseISO(v), isSameYear(parseISO(v), t) ? 'dd MMM' : 'dd MMM yyyy');
+
+  const quick = [
+    { label: 'Last 7 days', from: iso(addDays(t, -6)), to: today },
+    { label: 'Last 30 days', from: iso(addDays(t, -29)), to: today },
+    { label: 'This month', from: iso(startOfMonth(t)), to: today },
+    { label: 'Last month', from: iso(startOfMonth(addMonths(t, -1))), to: iso(endOfMonth(addMonths(t, -1))) },
+  ];
+
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+      <div className={group}>
+        <button type="button" className={stepBtn} aria-label="Previous period" title={`Back ${length} day${length === 1 ? '' : 's'}`} onClick={() => shift(-1)}>
+          <ChevronLeft className="size-4" />
+        </button>
+        <PickerField
+          type="date"
+          value={from}
+          max={today}
+          onChange={(v) => onChange({ from: v, to: v > to ? v : to })}
+          label={label(from)}
+          ariaLabel="From date"
+          className="w-36"
+        />
+        <span className="grid place-items-center px-1 text-xs text-ink-faint" aria-hidden="true">
+          →
+        </span>
+        <PickerField
+          type="date"
+          value={to}
+          min={from}
+          max={today}
+          onChange={(v) => onChange({ from: v < from ? v : from, to: v })}
+          label={label(to)}
+          ariaLabel="To date"
+          className="w-36 border-l"
+        />
+        <button type="button" className={stepBtn} aria-label="Next period" title={`Forward ${length} day${length === 1 ? '' : 's'}`} disabled={to >= today} onClick={() => shift(1)}>
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {quick.map((q) => (
+          <QuickChip key={q.label} active={from === q.from && to === q.to} onClick={() => onChange({ from: q.from, to: q.to })}>
+            {q.label}
+          </QuickChip>
+        ))}
+      </div>
+    </div>
+  );
+}
