@@ -278,17 +278,18 @@ export function DateRangeNavigator({ from, to, onChange, className }) {
  * ‹ From → To › with quick picks (Last 7 days, Last 30 days, This month, Last month).
  * The arrows move the whole range back or forward by its own length. Future dates are blocked.
  */
-export function FromToNavigator({ from, to, onChange, className }) {
+export function FromToNavigator({ from, to, onChange, className, maxDate, quick: quickOverride }) {
   const today = todayISO();
   const t = parseISO(today);
+  const max = maxDate ?? today; // future dates allowed only when maxDate is given
   const length = Math.max(1, Math.round((parseISO(to) - parseISO(from)) / 86_400_000) + 1);
   const shift = (dir) => {
     const next = { from: iso(addDays(parseISO(from), dir * length)), to: iso(addDays(parseISO(to), dir * length)) };
-    onChange(next.to > today ? { from: next.from > today ? today : next.from, to: today } : next);
+    onChange(next.to > max ? { from: next.from > max ? max : next.from, to: max } : next);
   };
   const label = (v) => format(parseISO(v), isSameYear(parseISO(v), t) ? 'dd MMM' : 'dd MMM yyyy');
 
-  const quick = [
+  const quick = quickOverride ?? [
     { label: 'Last 7 days', from: iso(addDays(t, -6)), to: today },
     { label: 'Last 30 days', from: iso(addDays(t, -29)), to: today },
     { label: 'This month', from: iso(startOfMonth(t)), to: today },
@@ -304,7 +305,7 @@ export function FromToNavigator({ from, to, onChange, className }) {
         <PickerField
           type="date"
           value={from}
-          max={today}
+          max={max}
           onChange={(v) => onChange({ from: v, to: v > to ? v : to })}
           label={label(from)}
           ariaLabel="From date"
@@ -317,13 +318,13 @@ export function FromToNavigator({ from, to, onChange, className }) {
           type="date"
           value={to}
           min={from}
-          max={today}
+          max={max}
           onChange={(v) => onChange({ from: v < from ? v : from, to: v })}
           label={label(to)}
           ariaLabel="To date"
           className="w-36 border-l"
         />
-        <button type="button" className={stepBtn} aria-label="Next period" title={`Forward ${length} day${length === 1 ? '' : 's'}`} disabled={to >= today} onClick={() => shift(1)}>
+        <button type="button" className={stepBtn} aria-label="Next period" title={`Forward ${length} day${length === 1 ? '' : 's'}`} disabled={to >= max} onClick={() => shift(1)}>
           <ChevronRight className="size-4" />
         </button>
       </div>

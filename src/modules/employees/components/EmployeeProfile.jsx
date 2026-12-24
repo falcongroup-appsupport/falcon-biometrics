@@ -11,10 +11,14 @@ import {
   ChevronRight,
   Copy,
   Fingerprint,
+  IdCard,
+  MapPinned,
   Network,
+  Palmtree,
   RotateCcw,
   ScanFace,
   ShieldCheck,
+  Sun,
   Timer,
   UserCheck,
   XCircle,
@@ -139,7 +143,11 @@ function QuickTile({ icon: Icon, tone = 'neutral', label, value, hint, to, onCli
 /**
  * Profile header: banner, latest capture photo (or initials), identity, actions and today's quick stats.
  */
-export function ProfileHero({ employee, latestRecord, today, todayLoading, biometrics, approval, actions, todayHref, onOpenFace, onOpenApproval }) {
+/**
+ * access / vacation: summaries from useAccessSummary / useVacationSummary (null when the role can't see them).
+ * The Attendance tile opens the Vacation pop-up; the Access tile opens the Access pop-up.
+ */
+export function ProfileHero({ employee, latestRecord, today, todayLoading, biometrics, approval, actions, todayHref, onOpenFace, onOpenApproval, access, vacation, onOpenAccess, onOpenVacation }) {
   const name = employeeName(employee);
   const nameOf = useUserName();
   const review = approvalSummary(employee, approval?.data, nameOf);
@@ -230,6 +238,18 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
                   {departmentNameOf(employee)}
                 </span>
               )}
+              {access?.staffId && (
+                <span className="inline-flex items-center gap-1.5" title="Staff ID">
+                  <IdCard className="size-3.5 text-ink-faint" aria-hidden="true" />
+                  <span className="font-mono text-xs text-ink">{access.staffId}</span>
+                </span>
+              )}
+              {access?.shift && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Sun className="size-3.5 text-ink-faint" aria-hidden="true" />
+                  {access.shift}
+                </span>
+              )}
               {employee.registrationId && (
                 <span className="inline-flex min-w-0 items-center gap-1" title={`Registration ID ${employee.registrationId}`}>
                   <Fingerprint className="size-3.5 shrink-0 text-ink-faint" aria-hidden="true" />
@@ -244,7 +264,7 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
         </div>
 
         {/* Quick stats */}
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-6">
           {todayLoading ? (
             Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-[74px] rounded-2xl" />)
           ) : (
@@ -272,13 +292,34 @@ export function ProfileHero({ employee, latestRecord, today, todayLoading, biome
           ) : (
             <QuickTile icon={ScanFace} label="Face ID" value={face.label} hint={face.hint} tone={face.tone} onClick={onOpenFace} />
           )}
-          <QuickTile
-            icon={employee.attendanceEnabled ? UserCheck : ShieldCheck}
-            label="Attendance"
-            value={employee.attendanceEnabled ? 'Enabled' : 'Disabled'}
-            hint={employee.attendanceEnabled ? 'Can check in from the app' : employee.registrationStatus === 'PENDING_APPROVAL' ? 'Enabled after approval' : 'Cannot check in'}
-            tone={employee.attendanceEnabled ? 'emerald' : 'neutral'}
-          />
+          {vacation?.loading ? (
+            <Skeleton className="h-[74px] rounded-2xl" />
+          ) : vacation?.suspended ? (
+            <QuickTile icon={Palmtree} label="Attendance" value="On vacation" hint={vacation.hint} tone="amber" onClick={onOpenVacation} />
+          ) : (
+            <QuickTile
+              icon={employee.attendanceEnabled ? UserCheck : ShieldCheck}
+              label="Attendance"
+              value={employee.attendanceEnabled ? 'Enabled' : 'Disabled'}
+              hint={
+                vacation && vacation.value === 'Upcoming'
+                  ? `Vacation ${vacation.hint}`
+                  : employee.attendanceEnabled
+                    ? 'Can check in · vacations'
+                    : employee.registrationStatus === 'PENDING_APPROVAL'
+                      ? 'Enabled after approval'
+                      : 'Cannot check in'
+              }
+              tone={employee.attendanceEnabled ? 'emerald' : 'neutral'}
+              onClick={onOpenVacation}
+            />
+          )}
+          {access &&
+            (access.loading ? (
+              <Skeleton className="h-[74px] rounded-2xl" />
+            ) : (
+              <QuickTile icon={MapPinned} label="Access" value={access.value} hint={access.hint} tone={access.tone} onClick={onOpenAccess} />
+            ))}
           {approval?.isLoading ? (
             <Skeleton className="h-[74px] rounded-2xl" />
           ) : (

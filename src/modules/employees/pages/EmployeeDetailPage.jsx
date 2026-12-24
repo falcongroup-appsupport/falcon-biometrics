@@ -16,6 +16,8 @@ import { useAttendanceHistory, useCancelAttendance, useDailySummary } from '@/mo
 import { useApprovalDetails, useBiometricStatus, useEmployee } from '../hooks/useEmployees';
 import { ApprovalModal, FaceIdModal, ProfileHero } from '../components/EmployeeProfile';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
+import { EmployeeAccessModal, useAccessSummary } from '@/modules/access/components/EmployeeAccessModal';
+import { VacationModal, useVacationSummary } from '@/modules/access/components/VacationModal';
 import { ApproveEmployeeModal, RejectEmployeeDialog, ResetBiometricsDialog } from '../components/EmployeeActionModals';
 
 function PageSkeleton() {
@@ -31,8 +33,8 @@ function PageSkeleton() {
               <Skeleton className="h-4 w-80" />
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-[74px] rounded-2xl" />
             ))}
           </div>
@@ -54,8 +56,13 @@ export default function EmployeeDetailPage() {
   const today = useDailySummary(id, todayISO());
   const history = useAttendanceHistory(id, 0);
   const cancelMutation = useCancelAttendance();
+  // Access & vacations only for roles that may see them (HR / Admin) and approved employees
+  const canAccess = can(user, 'access');
+  const accessId = canAccess && employee?.registrationStatus === 'APPROVED' ? id : null;
+  const accessSummary = useAccessSummary(accessId);
+  const vacationSummary = useVacationSummary(accessId);
 
-  const [modal, setModal] = useState(null); // 'approve' | 'reject' | 'reset' | 'manual' | 'face' | 'approval'
+  const [modal, setModal] = useState(null); // 'approve' | 'reject' | 'reset' | 'manual' | 'face' | 'approval' | 'access' | 'vacation'
   const [cancelTarget, setCancelTarget] = useState(null);
   const close = () => setModal(null);
 
@@ -127,6 +134,10 @@ export default function EmployeeDetailPage() {
         todayHref={todayHref}
         onOpenFace={() => setModal('face')}
         onOpenApproval={() => setModal('approval')}
+        access={accessId ? accessSummary : null}
+        vacation={accessId ? vacationSummary : null}
+        onOpenAccess={accessId ? () => setModal('access') : undefined}
+        onOpenVacation={accessId ? () => setModal('vacation') : undefined}
       />
 
       {/* Yearly activity and the attendance summary use the full width */}
@@ -158,6 +169,12 @@ export default function EmployeeDetailPage() {
         onApprove={() => setModal('approve')}
         onReject={() => setModal('reject')}
       />
+      {accessId && (
+        <>
+          <EmployeeAccessModal open={modal === 'access'} onClose={close} employee={employee} canWrite={can(user, 'accessWrite')} />
+          <VacationModal open={modal === 'vacation'} onClose={close} employee={employee} canWrite={can(user, 'accessWrite')} />
+        </>
+      )}
       <ApproveEmployeeModal employee={modal === 'approve' ? employee : null} onClose={close} />
       <RejectEmployeeDialog employee={modal === 'reject' ? employee : null} onClose={close} />
       <ResetBiometricsDialog employee={modal === 'reset' ? employee : null} onClose={close} />

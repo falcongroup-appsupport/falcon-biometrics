@@ -14,6 +14,8 @@ import { useCompanyOptions, useDepartmentOptions } from '@/modules/organization/
 import { useApproveEmployee, useBiometricStatus, useRejectEmployee, useResetBiometrics } from '../hooks/useEmployees';
 import { BiometricChecks, migrationState } from './BiometricStatusCard';
 import { REASON_MAX, REASON_MIN, reasonSchema } from '@/shared/forms/validation';
+import { useBlocks } from '@/modules/access/hooks/useAccess';
+import { SHIFT_META, blockName, isEnabled } from '@/modules/access/utils/accessUtils';
 
 const approveSchema = z.object({
   companyId: z.string().min(1, 'Select a company'),
@@ -21,6 +23,10 @@ const approveSchema = z.object({
   designation: z.string().trim().min(1, 'Designation is required'),
   remarks: reasonSchema('Remarks'),
   identityVerified: z.literal(true, { error: 'Confirm the identity has been verified' }),
+  // Optional attendance profile (sent with the approval)
+  staffId: z.string().trim().max(40, 'Max 40 characters'),
+  divisionId: z.string(),
+  shiftType: z.string(),
 });
 
 export function ApproveEmployeeModal({ employee, onClose }) {
@@ -32,12 +38,14 @@ export function ApproveEmployeeModal({ employee, onClose }) {
   const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(approveSchema),
     mode: 'onTouched',
-    defaultValues: { companyId: '', departmentId: '', designation: '', remarks: '', identityVerified: false },
+    defaultValues: { companyId: '', departmentId: '', designation: '', remarks: '', identityVerified: false, staffId: '', divisionId: '', shiftType: '' },
   });
 
   const companyId = useWatch({ control, name: 'companyId' });
   const remarks = useWatch({ control, name: 'remarks' });
   const departments = useDepartmentOptions(companyId, { activeOnly: true });
+  const blocks = useBlocks();
+  const blockOptions = (blocks.data ?? []).filter(isEnabled).map((b) => ({ value: String(b.id), label: blockName(b) }));
 
   useEffect(() => {
     if (employee) {
@@ -47,6 +55,9 @@ export function ApproveEmployeeModal({ employee, onClose }) {
         designation: employee.designation ?? '',
         remarks: '',
         identityVerified: false,
+        staffId: '',
+        divisionId: employee.divisionId ? String(employee.divisionId) : '',
+        shiftType: employee.shiftType ?? '',
       });
     }
   }, [employee, reset]);
@@ -61,6 +72,9 @@ export function ApproveEmployeeModal({ employee, onClose }) {
           designation: v.designation.trim(),
           remarks: v.remarks.trim(),
           identityVerified: true,
+          ...(v.staffId.trim() && { employeeId: v.staffId.trim().toUpperCase() }),
+          ...(v.divisionId && { divisionId: Number(v.divisionId) }),
+          ...(v.shiftType && { shiftType: v.shiftType }),
         },
       },
       { onSuccess: onClose },
@@ -108,6 +122,18 @@ export function ApproveEmployeeModal({ employee, onClose }) {
               />
             </div>
             <Input label="Designation" required placeholder="e.g. Application Support Engineer" error={errors.designation?.message} {...register('designation')} />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input label="Staff ID" placeholder="FAL-0035" className="font-mono uppercase" error={errors.staffId?.message} {...register('staffId')} />
+              <Select
+                label="Block"
+                placeholder={blocks.isLoading ? 'Loading…' : blocks.error ? 'Not available' : 'None'}
+                disabled={!!blocks.error}
+                options={blockOptions}
+                {...register('divisionId')}
+              />
+              <Select label="Shift" placeholder="Not set" options={Object.entries(SHIFT_META).map(([value, m]) => ({ value, label: m.label }))} {...register('shiftType')} />
+            </div>
+            <p className="-mt-2 text-[11px] text-ink-faint">Optional — staff ID, home block and shift can also be set later from the employee's Access pop-up.</p>
             <Textarea
               label="Remarks"
               required

@@ -60,6 +60,11 @@ const trim = (value, depth = 0) => {
 
 const resolve = (v, ctx) => (typeof v === 'function' ? v(ctx) : v);
 
+/** Marks endpoints added with the access-control API update */
+function NewTag() {
+  return <span className="ml-2 rounded-full bg-lime-signal/30 px-1.5 py-0.5 align-middle font-mono text-[10px] font-semibold text-brand-800 dark:bg-lime-signal/20 dark:text-lime-signal">NEW</span>;
+}
+
 /* ── timing ────────────────────────────────────────────── */
 
 /** 845 ms · 3.42 s · 1 m 04 s */
@@ -137,8 +142,29 @@ export default function ApiCheckPage() {
           validateStatus: () => true,
           timeout: 20000,
           ...(check.binary ? { responseType: 'blob', headers: { Accept: 'image/jpeg' } } : {}),
+          ...(check.html ? { responseType: 'text', headers: { Accept: 'text/html' } } : {}),
         });
         const ms = Math.round(performance.now() - started);
+
+        // Printable pages come back as HTML, not the JSON envelope
+        if (check.html) {
+          const text = typeof res.data === 'string' ? res.data : '';
+          const isHtml = /<\s*(html|!doctype|body|table|div)/i.test(text);
+          const ok = res.status >= 200 && res.status < 300 && isHtml;
+          let message;
+          if (!isHtml) {
+            try {
+              message = JSON.parse(text)?.message;
+            } catch {
+              /* not JSON */
+            }
+          }
+          setResults((r) => ({
+            ...r,
+            [i]: { state: ok ? 'pass' : 'fail', status: res.status, ms, url, params, shape: isHtml ? `HTML · ${(text.length / 1024).toFixed(1)} KB` : 'Not HTML', fields: [], message, body: text.slice(0, 4000) },
+          }));
+          continue;
+        }
 
         if (check.binary) {
           const blob = res.data;
@@ -267,6 +293,7 @@ export default function ApiCheckPage() {
       <PageHeader
         eyebrow="Administration"
         title="API check"
+        badge={`${API_CHECKS.filter((c) => c.isNew).length} new endpoints`}
         description={`Runs every read endpoint in the API spec against ${import.meta.env.VITE_API_BASE_URL || window.location.origin} and checks the fields this dashboard uses. Nothing is changed.`}
         actions={
           <>
@@ -357,7 +384,10 @@ export default function ApiCheckPage() {
                       {r?.state === 'running' ? <Loader2 className="size-4 animate-spin text-brand-600" /> : r ? STATUS_ICON[r.state] : <span className="block size-4 rounded-full border border-dashed border-line" />}
                     </td>
                     <td className="border-b border-line px-4 py-3">
-                      <p className="font-medium text-ink">{check.name}</p>
+                      <p className="font-medium text-ink">
+                        {check.name}
+                        {check.isNew && <NewTag />}
+                      </p>
                       <p className="mt-0.5 font-mono text-[11px] break-all text-ink-faint">
                         GET {r?.url ?? resolve(check.path, {})}
                         {r?.params && Object.keys(r.params).length > 0 && `?${new URLSearchParams(r.params)}`}
@@ -451,7 +481,10 @@ export default function ApiCheckPage() {
               ) : (
                 <CircleSlash className="size-4 text-ink-faint" aria-hidden="true" />
               )}
-              <span className="font-medium text-ink">{c.name}</span>
+              <span className="font-medium text-ink">
+                {c.name}
+                {c.isNew && <NewTag />}
+              </span>
               <span className="font-mono text-[11px] text-ink-faint">
                 {c.method} {c.path}
               </span>

@@ -6,10 +6,10 @@ import { displayCell } from '@/shared/export/exporters';
 import { DAY_STATUS, totalsOf } from '../utils/buildReport';
 import { totalsRow } from '../utils/reportColumns';
 
-const BADGE_TONE = { success: 'success', danger: 'danger', info: 'info', muted: 'neutral' };
+const BADGE_TONE = { success: 'success', danger: 'danger', info: 'info', muted: 'neutral', warning: 'warning', neutral: 'neutral' };
 const isNumeric = (c) => ['number', 'duration', 'percent'].includes(c.type);
 
-function Cell({ col, row, layout }) {
+function Cell({ col, row, layout, statusMeta }) {
   if (col.key === 'employee') {
     return (
       <Link to={`/employees/${row.employeeId}`} className="font-medium text-ink hover:text-brand-700 hover:underline dark:hover:text-brand-300">
@@ -18,7 +18,7 @@ function Cell({ col, row, layout }) {
     );
   }
   if (col.key === 'statusLabel') {
-    const s = DAY_STATUS[row.status];
+    const s = statusMeta?.[row.status] ?? DAY_STATUS[row.status] ?? { label: row.statusLabel, tone: 'neutral' };
     return (
       <Badge tone={BADGE_TONE[s.tone]} dot>
         {s.label}
@@ -42,7 +42,7 @@ function Cell({ col, row, layout }) {
  * Report preview. Groups get a heading row and a subtotal row; at most `limit` data rows are drawn
  * (the files always contain every row).
  */
-export function ReportTable({ cols, groups, layout, limit }) {
+export function ReportTable({ cols, groups, layout, limit, statusMeta, groupSummary }) {
   let drawn = 0;
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const all = groups.flatMap((g) => g.rows);
@@ -74,7 +74,7 @@ export function ReportTable({ cols, groups, layout, limit }) {
             const rows = g.rows.slice(0, Math.max(0, limit - drawn));
             drawn += rows.length;
             const complete = rows.length === g.rows.length;
-            const t = totalsOf(g.rows, layout);
+            const t = groupSummary ? null : totalsOf(g.rows, layout);
             const sums = totalsRow(cols, g.rows, layout);
             return (
               <Fragment key={g.key}>
@@ -84,10 +84,11 @@ export function ReportTable({ cols, groups, layout, limit }) {
                       <span className="font-display text-sm font-semibold text-ink">{g.label}</span>
                       {g.sub && <span className="ml-2 text-xs text-ink-muted">{g.sub}</span>}
                       <span className="ml-3 font-mono text-[11px] text-ink-muted">
-                        {t.employees} employee{t.employees === 1 ? '' : 's'}
-                        {layout === 'summary'
-                          ? ` · ${t.presentDays} present days · ${t.absentDays} absent days`
-                          : ` · ${t.present} present · ${t.absent} absent`}
+                        {groupSummary
+                          ? groupSummary(g.rows)
+                          : `${t.employees} employee${t.employees === 1 ? '' : 's'}${
+                              layout === 'summary' ? ` · ${t.presentDays} present days · ${t.absentDays} absent days` : ` · ${t.present} present · ${t.absent} absent`
+                            }`}
                       </span>
                     </th>
                   </tr>
@@ -96,7 +97,7 @@ export function ReportTable({ cols, groups, layout, limit }) {
                   <tr key={r.key} className="hover:bg-surface-2/50">
                     {cols.map((c) => (
                       <td key={c.key} className={cn('border-b border-line px-4 py-2.5 whitespace-nowrap text-ink', isNumeric(c) && 'tabular text-right')}>
-                        <Cell col={c} row={r} layout={layout} />
+                        <Cell col={c} row={r} layout={layout} statusMeta={statusMeta} />
                       </td>
                     ))}
                   </tr>

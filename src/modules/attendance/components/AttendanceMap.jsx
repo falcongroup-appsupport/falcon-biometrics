@@ -16,7 +16,7 @@ const CARTO_KEY = import.meta.env.VITE_CARTO_BASEMAP_KEY;
  * - VITE_CARTO_BASEMAP_KEY set → CARTO raster tiles (Dark Matter / Voyager), which need a free key.
  * - otherwise → OpenStreetMap standard tiles (no key); dark theme applies a CSS filter to the tiles only.
  */
-const tileConfig = (theme) =>
+export const tileConfig = (theme) =>
   CARTO_KEY
     ? {
         url: `https://basemaps.cartocdn.com/rastertiles/${theme === 'dark' ? 'dark_all' : 'voyager'}/{z}/{x}/{y}.png?key=${CARTO_KEY}`,

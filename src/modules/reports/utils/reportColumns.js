@@ -33,6 +33,7 @@ export const REPORT_COLUMNS = [
   { key: 'workingDays', header: 'Working days', type: 'number', layouts: ['summary'], width: 13, total: true },
   { key: 'presentDays', header: 'Present', type: 'number', layouts: ['summary'], width: 9, total: true },
   { key: 'absentDays', header: 'Absent', type: 'number', layouts: ['summary'], width: 9, total: true, tone: true },
+  { key: 'leaveDays', header: 'Vacation days', type: 'number', layouts: ['summary'], width: 13, total: true },
   { key: 'weekOffWorked', header: 'Sundays worked', type: 'number', layouts: ['summary'], width: 15, total: true },
   { key: 'attendancePct', header: 'Attendance', type: 'percent', layouts: ['summary'], width: 11 },
   { key: 'avgPerDay', header: 'Avg / day', type: 'duration', layouts: ['summary'], width: 10 },
@@ -41,7 +42,7 @@ export const REPORT_COLUMNS = [
 ];
 
 /** Summary columns are ordered for reading: counts first, then hours */
-const SUMMARY_ORDER = ['employee', 'code', 'designation', 'company', 'department', 'workingDays', 'presentDays', 'absentDays', 'weekOffWorked', 'attendancePct', 'worked', 'avgPerDay', 'overtimeDays', 'overtime', 'missedCheckouts'];
+const SUMMARY_ORDER = ['employee', 'code', 'designation', 'company', 'department', 'workingDays', 'presentDays', 'absentDays', 'leaveDays', 'weekOffWorked', 'attendancePct', 'worked', 'avgPerDay', 'overtimeDays', 'overtime', 'missedCheckouts'];
 
 /** Columns for a layout; the grouping column is dropped (it's the section heading instead) */
 export function columnsFor(layout, groupBy = 'none') {
@@ -55,7 +56,7 @@ export function columnsFor(layout, groupBy = 'none') {
 /** Row → exporter tone */
 export const rowToneOf = (layout) => (row) => {
   if (layout === 'summary') return row.absentDays > 0 ? 'danger' : row.workingDays ? 'success' : null;
-  return { PRESENT: 'success', LIVE: 'info', ABSENT: 'danger', WEEK_OFF: 'muted' }[row.status] ?? null;
+  return { PRESENT: 'success', LIVE: 'info', ABSENT: 'danger', WEEK_OFF: 'muted', LEAVE: 'warning' }[row.status] ?? null;
 };
 
 /** Totals row for a set of rows (only columns marked `total`; attendance % is recomputed) */

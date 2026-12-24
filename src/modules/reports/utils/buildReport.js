@@ -16,6 +16,7 @@ export const DAY_STATUS = {
   LIVE: { label: 'Still in', tone: 'info' },
   ABSENT: { label: 'Absent', tone: 'danger' },
   WEEK_OFF: { label: 'Week off', tone: 'muted' },
+  LEAVE: { label: 'On vacation', tone: 'warning' },
 };
 
 /** Every yyyy-MM-dd from `from` to `to` (inclusive) */
@@ -89,7 +90,17 @@ const employeeInfo = (e) => ({
  * - Future days are never counted.
  * Returns { employeeDays, info } — info explains what was loaded, for the on-screen note.
  */
-export function buildEmployeeDays({ employees, records, from, to, companyId, departmentId }) {
+export function buildEmployeeDays({ employees, records, from, to, companyId, departmentId, suspensions = [] }) {
+  // Vacations / suspensions by employee — those days are "On vacation", not absent
+  const leave = new Map();
+  for (const sp of suspensions) {
+    if (sp.status === 'CANCELLED' || sp.employeeId == null || !sp.startDate || !sp.lastDay) continue;
+    const k = String(sp.employeeId);
+    if (!leave.has(k)) leave.set(k, []);
+    leave.get(k).push(sp);
+  }
+  const onLeave = (id, day) => (leave.get(String(id)) ?? []).find((sp) => sp.startDate <= day && day <= sp.lastDay) ?? null;
+
   const today = todayISO();
   const nowMs = nowInTz().getTime();
   const days = daysBetween(from, to < today ? to : today);
@@ -146,6 +157,8 @@ export function buildEmployeeDays({ employees, records, from, to, companyId, dep
         rows.push({ date: day, weekOff, status: s.live ? 'LIVE' : 'PRESENT', present: true, ...s });
       } else if (joined && day < joined) {
         continue; // not registered yet — can't be absent
+      } else if (!weekOff && onLeave(e.id, day)) {
+        rows.push({ date: day, weekOff, status: 'LEAVE', present: false, leave: true, leaveReason: onLeave(e.id, day).reason, seconds: 0, overtime: 0, checkIns: 0 });
       } else {
         rows.push({ date: day, weekOff, status: weekOff ? 'WEEK_OFF' : 'ABSENT', present: false, seconds: 0, overtime: 0, checkIns: 0 });
       }
@@ -159,7 +172,7 @@ export function buildEmployeeDays({ employees, records, from, to, companyId, dep
   };
 }
 
-const note = (d) => [d.incomplete && 'Missing check-out', d.live && 'Still checked in', d.weekOff && d.present && 'Worked on week off'].filter(Boolean).join(' · ');
+const note = (d) => [d.incomplete && 'Missing check-out', d.live && 'Still checked in', d.weekOff && d.present && 'Worked on week off', d.leave && d.leaveReason].filter(Boolean).join(' · ');
 
 /** One row per employee per day */
 export function dayRows(employeeDays) {
@@ -173,6 +186,7 @@ export function dayRows(employeeDays) {
       statusLabel: DAY_STATUS[d.status].label,
       present: d.present,
       absent: d.status === 'ABSENT',
+      leave: d.status === 'LEAVE',
       firstIn: d.firstIn ?? null,
       lastOut: d.lastOut ?? null,
       // Blank (not 0h 00m) when they didn't come in
@@ -188,7 +202,8 @@ export function dayRows(employeeDays) {
 /** One row per employee — totals over the period */
 export function summaryRows(employeeDays) {
   return employeeDays.map(({ info, days }) => {
-    const working = days.filter((d) => !d.weekOff);
+    // Working days exclude Sundays and vacation days
+    const working = days.filter((d) => !d.weekOff && !d.leave);
     const presentDays = days.filter((d) => d.present);
     const presentWorking = working.filter((d) => d.present).length;
     const worked = presentDays.reduce((s, d) => s + d.seconds, 0);
@@ -200,6 +215,7 @@ export function summaryRows(employeeDays) {
       presentDays: presentDays.length,
       absentDays: working.length - presentWorking,
       weekOffWorked: days.filter((d) => d.weekOff && d.present).length,
+      leaveDays: days.filter((d) => d.leave).length,
       attendancePct: working.length ? (presentWorking / working.length) * 100 : null,
       worked,
       avgPerDay: presentDays.length ? Math.round(worked / presentDays.length) : 0,
@@ -210,7 +226,8 @@ export function summaryRows(employeeDays) {
       lastPresent: presentDays.at(-1)?.date ?? null,
       present: presentDays.length > 0,
       absent: working.length - presentWorking > 0,
-      status: presentDays.length === 0 ? 'ABSENT' : 'PRESENT',
+      status: presentDays.length === 0 ? (working.length === 0 && days.some((d) => d.leave) ? 'LEAVE' : 'ABSENT') : 'PRESENT',
+      leave: days.some((d) => d.leave),
     };
   });
 }
@@ -223,6 +240,7 @@ export function summaryRows(employeeDays) {
 export function filterByStatus(rows, status) {
   if (status === 'present') return rows.filter((r) => r.present);
   if (status === 'absent') return rows.filter((r) => r.absent);
+  if (status === 'leave') return rows.filter((r) => r.leave);
   return rows;
 }
 
@@ -277,6 +295,7 @@ export function totalsOf(rows, layout) {
       presentDays,
       absentDays: absent,
       weekOffWorked: rows.reduce((s, r) => s + r.weekOffWorked, 0),
+      leaveDays: rows.reduce((s, r) => s + (r.leaveDays ?? 0), 0),
       attendancePct: working ? ((working - absent) / working) * 100 : null,
       worked,
       avgPerDay: presentDays ? Math.round(worked / presentDays) : 0,
@@ -285,7 +304,7 @@ export function totalsOf(rows, layout) {
       missedCheckouts: rows.reduce((s, r) => s + r.missedCheckouts, 0),
     };
   }
-  const working = rows.filter((r) => r.status !== 'WEEK_OFF' && !(r.present && isWeekOffKey(r.date)));
+  const working = rows.filter((r) => r.status !== 'WEEK_OFF' && r.status !== 'LEAVE' && !(r.present && isWeekOffKey(r.date)));
   const presentWorking = working.filter((r) => r.present).length;
   const worked = rows.reduce((s, r) => s + (r.worked ?? 0), 0);
   const present = rows.filter((r) => r.present).length;
@@ -294,6 +313,8 @@ export function totalsOf(rows, layout) {
     present,
     absent: rows.filter((r) => r.absent).length,
     weekOff: rows.filter((r) => r.status === 'WEEK_OFF').length,
+    leave: rows.filter((r) => r.status === 'LEAVE').length,
+    leaveDays: rows.filter((r) => r.status === 'LEAVE').length,
     stillIn: rows.filter((r) => r.status === 'LIVE').length,
     attendancePct: working.length ? (presentWorking / working.length) * 100 : null,
     worked,

@@ -12,6 +12,8 @@ import { todayISO, currentMonthISO } from '@/shared/utils/format';
  * (first company / department / employee / record), so checks use real IDs.
  *
  * expect: fields the dashboard reads from the first item / object; missing ones are flagged.
+ * isNew:  added with the access-control API update (blocks, devices, permissions, GPS, suspensions, tracking).
+ * html:   the endpoint returns an HTML page instead of JSON.
  */
 
 const EMPLOYEE_FIELDS = ['id', 'employeeCode', 'fullName', 'registrationStatus'];
@@ -22,6 +24,10 @@ const RECORD_FIELDS = ['id', 'employeeId', 'employeeCode', 'employeeName', 'atte
 const DAILY_FIELDS = ['totalWorkingSeconds', 'totalBreakSeconds', 'totalElapsedSeconds', 'totalCheckIns', 'totalCheckOuts', 'timeline'];
 
 const id = (key) => (ctx) => ctx[key] ?? 1;
+const monthStart = () => `${currentMonthISO()}-01`;
+const ACCESS = '/api/attendance/access';
+const BLOCK_FIELDS = ['id', 'code', 'name', 'latitude', 'longitude', 'radiusM', 'active'];
+const DEVICE_FIELDS = ['id', 'code', 'name', 'locationId', 'active'];
 
 export const API_CHECKS = [
   // 1 · Auth
@@ -71,6 +77,7 @@ export const API_CHECKS = [
   // 7 · Approval
   { section: '7 · HR approval', name: 'Approval details', method: 'GET', path: (c) => `/api/employees/${id('employeeId')(c)}/approval-details`, kind: 'read', usedIn: 'Employee page → Approval details' },
   { section: '7 · HR approval', name: 'Approve / reject employee', method: 'PATCH', path: '/api/employees/{id}/approve · /reject', kind: 'write', usedIn: 'Approvals page, employee page' },
+  { section: '7 · HR approval', name: 'Approve with staff ID, block & shift', method: 'PATCH', path: '/api/employees/{id}/approve  (+ employeeId, divisionId, shiftType)', kind: 'write', isNew: true, usedIn: 'Approve dialog — new fields' },
 
   // 8 · Biometrics
   { section: '8 · Biometrics', name: 'Biometric status', method: 'GET', path: (c) => `/api/biometrics/employees/${id('employeeId')(c)}/status`, kind: 'read', expect: ['totalTemplates', 'embeddingDimension', 'modelVersion', 'registeredPoses', 'biometricCompleted', 'attendanceEnabled'], usedIn: 'Employee page, approve dialog' },
@@ -80,6 +87,7 @@ export const API_CHECKS = [
 
   // 9 · Attendance capture (mobile)
   { section: '9 · Attendance capture', name: 'Check-in / check-out', method: 'POST', path: '/api/attendance/record', kind: 'mobile' },
+  { section: '9 · Attendance capture', name: 'Check-in / check-out with photo (multipart)', method: 'POST', path: '/api/attendance/record  (request + image + imageCapturedAt)', kind: 'mobile', isNew: true },
 
   // 10 · Records
   { section: '10 · Attendance records', name: 'Records (paged)', method: 'GET', path: '/api/attendance/records', params: { page: 0, size: 5, sortBy: 'attendanceTime', sortDirection: 'DESC' }, kind: 'read', expect: RECORD_FIELDS, captures: { recordId: 'id' }, usedIn: 'Attendance records page, dashboard' },
@@ -90,6 +98,7 @@ export const API_CHECKS = [
   { section: '10 · Attendance records', name: 'Filter · today', method: 'GET', path: '/api/attendance/records', params: () => ({ fromDate: todayISO(), toDate: todayISO(), size: 5 }), kind: 'read', usedIn: 'Records default view, dashboard' },
   { section: '10 · Attendance records', name: 'Filter · type, source, status', method: 'GET', path: '/api/attendance/records', params: { attendanceType: 'CHECK_IN', attendanceSource: 'MOBILE_FACE', recordStatus: 'VALID', size: 5 }, kind: 'read', usedIn: 'Records filters & tabs' },
   { section: '10 · Attendance records', name: 'Search by employee code', method: 'GET', path: '/api/attendance/records', params: (c) => ({ keyword: c.employeeCode ?? 'FAL-EMP', size: 5 }), kind: 'read', usedIn: 'Records search, full day page' },
+  { section: '10 · Attendance records', name: 'Filter · employee ID', method: 'GET', path: '/api/attendance/records', params: (c) => ({ employeeId: id('employeeId')(c), size: 5 }), kind: 'read', isNew: true, expect: RECORD_FIELDS, usedIn: 'Employee history, reports (exact employee instead of keyword search)' },
   { section: '10 · Attendance records', name: 'Max page size (100)', method: 'GET', path: '/api/attendance/records', params: { page: 0, size: 100 }, kind: 'read', usedIn: 'Dashboard & day page load all pages at 100 per request' },
 
   // 11 · History & summaries
@@ -105,4 +114,47 @@ export const API_CHECKS = [
   { section: '13 · Manual attendance', name: 'Manual check-in / check-out', method: 'POST', path: '/api/attendance/manual', kind: 'write', usedIn: 'Records → Manual entry, employee & day pages' },
   { section: '13 · Manual attendance', name: 'Edit record time', method: 'PATCH', path: '/api/attendance/records/{id}/time', kind: 'write', usedIn: 'Records table, record panel, Missed check-out → Move check-out' },
   { section: '13 · Manual attendance', name: 'Cancel record', method: 'PATCH', path: '/api/attendance/records/{id}/cancel', kind: 'write', usedIn: 'Record detail panel, records table' },
+
+  // 14 · Blocks / divisions (new)
+  { section: '14 · Blocks', name: 'All blocks', method: 'GET', path: `${ACCESS}/locations`, kind: 'read', isNew: true, expect: BLOCK_FIELDS, captures: { locationId: 'id' }, usedIn: 'Blocks page, block pickers' },
+  { section: '14 · Blocks', name: 'Create / update / disable block', method: 'POST · PUT', path: `${ACCESS}/locations[/{id}]`, kind: 'write', isNew: true, usedIn: 'Blocks page' },
+  { section: '14 · Blocks', name: 'Assign many employees to a block', method: 'POST', path: `${ACCESS}/locations/{id}/employees`, kind: 'write', isNew: true, usedIn: 'Blocks page → Assign employees' },
+
+  // 15 · Employee access (new)
+  { section: '15 · Employee access', name: 'Employee permissions', method: 'GET', path: (c) => `${ACCESS}/employees/${id('employeeId')(c)}`, kind: 'read', isNew: true, usedIn: 'Employee page → Access' },
+  { section: '15 · Employee access', name: 'Replace blocks, devices & tracking', method: 'PUT', path: `${ACCESS}/employees/{id}`, kind: 'write', isNew: true, usedIn: 'Employee page → Access' },
+  { section: '15 · Employee access', name: 'Attendance profile (staff ID, block, shift)', method: 'PATCH', path: `${ACCESS}/employees/{id}/profile`, kind: 'write', isNew: true, usedIn: 'Employee page → Access' },
+
+  // 16 · Individual GPS locations (new)
+  { section: '16 · Individual GPS', name: 'Employee GPS locations', method: 'GET', path: (c) => `${ACCESS}/employees/${id('employeeId')(c)}/direct-locations`, kind: 'read', isNew: true, usedIn: 'Employee page → Access' },
+  { section: '16 · Individual GPS', name: 'Create / update / disable location', method: 'POST · PUT · DELETE', path: `${ACCESS}/employees/{id}/direct-locations[/{id}]`, kind: 'write', isNew: true, usedIn: 'Employee page → Access' },
+
+  // 17 · Devices (new)
+  { section: '17 · Devices', name: 'All devices', method: 'GET', path: `${ACCESS}/devices`, kind: 'read', isNew: true, expect: DEVICE_FIELDS, captures: { deviceId: 'id' }, usedIn: 'Devices page, device pickers' },
+  { section: '17 · Devices', name: 'Create / update / disable device', method: 'POST · PUT', path: `${ACCESS}/devices[/{id}]`, kind: 'write', isNew: true, usedIn: 'Devices page' },
+  { section: '17 · Devices', name: 'Generate activation code', method: 'POST', path: `${ACCESS}/devices/{id}/activation`, kind: 'write', isNew: true, usedIn: 'Devices page → Pair tablet (10 min, single use)' },
+  { section: '17 · Devices', name: 'Pair device', method: 'POST', path: `${ACCESS}/pair`, kind: 'mobile', isNew: true },
+  { section: '17 · Devices', name: 'Registered device details', method: 'POST', path: `${ACCESS}/devices/me`, kind: 'mobile', isNew: true },
+
+  // 18 · Vacation / suspension (new)
+  { section: '18 · Suspensions', name: 'Suspension report · all', method: 'GET', path: `${ACCESS}/suspensions/report`, params: () => ({ from: monthStart(), to: todayISO() }), kind: 'read', isNew: true, usedIn: 'Suspensions page, Reports' },
+  { section: '18 · Suspensions', name: 'Suspension report · one employee', method: 'GET', path: `${ACCESS}/suspensions/report`, params: (c) => ({ employeeId: id('employeeId')(c), from: monthStart(), to: todayISO() }), kind: 'read', isNew: true, usedIn: 'Employee page → Vacations' },
+  { section: '18 · Suspensions', name: 'Employee suspension history', method: 'GET', path: (c) => `${ACCESS}/employees/${id('employeeId')(c)}/suspensions`, params: () => ({ from: monthStart(), to: todayISO() }), kind: 'read', isNew: true, usedIn: 'Employee page → Vacations' },
+  { section: '18 · Suspensions', name: 'Printable report (HTML)', method: 'GET', path: `${ACCESS}/suspensions/print`, params: () => ({ from: monthStart(), to: todayISO() }), kind: 'read', html: true, isNew: true, usedIn: 'Suspensions page → Print' },
+  { section: '18 · Suspensions', name: 'Suspend / resume attendance', method: 'POST · PATCH', path: `${ACCESS}/employees/{id}/suspensions[/{id}/resume]`, kind: 'write', isNew: true, usedIn: 'Employee page → Vacations' },
+
+  // 19 · Location tracking (new)
+  { section: '19 · Tracking', name: 'Latest employee locations', method: 'GET', path: `${ACCESS}/tracking/latest`, kind: 'read', isNew: true, usedIn: 'Live map' },
+  {
+    section: '19 · Tracking',
+    name: 'Employee location history',
+    method: 'GET',
+    path: (c) => `${ACCESS}/tracking/employees/${id('employeeId')(c)}/history`,
+    params: () => ({ from: `${todayISO()}T00:00:00Z`, to: `${todayISO()}T23:59:59Z` }),
+    kind: 'read',
+    isNew: true,
+    usedIn: 'Live map → employee trail',
+  },
+  { section: '19 · Tracking', name: 'Current tracking session', method: 'GET', path: `${ACCESS}/tracking/me`, kind: 'mobile', isNew: true },
+  { section: '19 · Tracking', name: 'Submit GPS point', method: 'POST', path: `${ACCESS}/tracking/sessions/{id}/points`, kind: 'mobile', isNew: true },
 ];

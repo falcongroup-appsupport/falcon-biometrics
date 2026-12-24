@@ -22,6 +22,8 @@ export const ACCESS = {
   users: [ADMIN],
   system: [ADMIN],
   reports: [ADMIN, HR],
+  access: [ADMIN, HR],
+  accessWrite: [ADMIN, HR],
   myAttendance: [EMPLOYEE],
 };
 

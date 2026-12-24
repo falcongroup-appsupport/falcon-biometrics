@@ -2,6 +2,8 @@ import {
   Building2,
   CalendarCheck,
   FileBarChart,
+  MapPinned,
+  MonitorSmartphone,
   ClipboardCheck,
   LayoutDashboard,
   Network,
@@ -48,6 +50,8 @@ export const NAV_GROUPS = [
     items: [
       { to: '/companies', label: 'Companies', icon: Building2, permission: 'organization', description: 'Falcon Group companies' },
       { to: '/departments', label: 'Departments', icon: Network, permission: 'organization', description: 'Departments per company' },
+      { to: '/blocks', label: 'Blocks', icon: MapPinned, permission: 'access', description: 'Sites and divisions with a GPS radius' },
+      { to: '/devices', label: 'Devices', icon: MonitorSmartphone, permission: 'access', description: 'Attendance tablets and pairing codes' },
     ],
   },
   {

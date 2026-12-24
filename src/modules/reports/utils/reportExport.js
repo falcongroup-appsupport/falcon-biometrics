@@ -67,13 +67,15 @@ export function groupSummaryRows(groups, layout) {
  * Report object for shared/export/exporters.js.
  * Grouped reports get a "By …" table first, then one table (Excel sheet / PDF section) per group.
  */
-export function buildExportReport({ title, periodLabel, fileName, meta, layout, groupBy, groups, cols, totals }) {
+export function buildExportReport({ title, periodLabel, fileName, meta, layout, groupBy, groups, cols, totals, stats, rowTone: toneOverride, groupTable, singleName }) {
   const tz = getTimeZone();
   const tables = [];
-  const rowTone = rowToneOf(layout);
+  const rowTone = toneOverride ?? rowToneOf(layout);
   const grouped = groupBy !== 'none' && groups.length > 0 && groups[0].label != null;
 
-  if (grouped) {
+  if (grouped && groupTable) {
+    tables.push({ name: `By ${GROUP_BY[groupBy].label.toLowerCase()}`, ...groupTable(groups) });
+  } else if (grouped) {
     const summaryCols = GROUP_SUMMARY_COLUMNS(groupBy, layout);
     const rows = groupSummaryRows(groups, layout);
     const t = totalsRow(summaryCols, rows, 'groups');
@@ -85,7 +87,7 @@ export function buildExportReport({ title, periodLabel, fileName, meta, layout, 
 
   for (const g of groups) {
     tables.push({
-      name: grouped ? (g.sub && groupBy === 'department' ? `${g.label} (${g.sub})` : g.label) : layout === 'summary' ? 'Employees' : layout === 'daily' ? 'Attendance' : 'Days',
+      name: grouped ? (g.sub && groupBy === 'department' ? `${g.label} (${g.sub})` : g.label) : (singleName ?? (layout === 'summary' ? 'Employees' : layout === 'daily' ? 'Attendance' : 'Days')),
       columns: cols,
       rows: g.rows,
       rowTone,
@@ -102,7 +104,7 @@ export function buildExportReport({ title, periodLabel, fileName, meta, layout, 
       ['Time zone', `${timeZoneInfo(tz).country} (${offsetLabel(tz)})`],
       ['Generated', formatDateTime(new Date())],
     ],
-    stats: headlineStats(totals, layout),
+    stats: stats ?? headlineStats(totals, layout),
     tables,
     orientation: 'landscape',
   };
