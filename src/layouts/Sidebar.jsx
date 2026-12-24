@@ -240,7 +240,7 @@ export function Sidebar({ collapsed, mobileOpen, onClose }) {
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-300 ease-out lg:block',
-          collapsed ? 'w-[76px]' : 'w-[264px]',
+          collapsed ? 'w-19' : 'w-66',
         )}
         aria-label="Sidebar"
       >
